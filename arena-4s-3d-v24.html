@@ -1,0 +1,2657 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>حلبة الأربع ثواني - 3D</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+  body { overflow: hidden; background: #070b12; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #top-bar {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    background: rgba(10, 15, 25, 0.85); backdrop-filter: blur(8px);
+    padding: 10px 24px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.15);
+    min-width: 260px; text-align: center;
+  }
+  #event-title { font-size: 19px; font-weight: 900; color: #38bdf8; }
+  #timer-box { font-size: 28px; font-weight: 900; color: #facc15; letter-spacing: 1px; }
+  #status-line { font-size: 12px; color: #94a3b8; }
+
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; width: 10px; height: 10px;
+    transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.75);
+    border-radius: 50%;
+  }
+
+  #fx-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    transition: box-shadow 0.25s ease, background 0.25s ease;
+  }
+
+  #admin-trigger {
+    position: absolute; top: 14px; right: 14px; pointer-events: auto;
+    background: rgba(30, 41, 59, 0.92); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+
+  #net-badge {
+    position: absolute; top: 14px; left: 14px;
+    background: rgba(15, 23, 42, 0.88); padding: 7px 12px; border-radius: 10px;
+    font-size: 12px; border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  #controls-mobile { position: fixed; inset: 0; pointer-events: none; z-index: 15; }
+  #joy-zone {
+    position: absolute; bottom: 26px; left: 26px; width: 130px; height: 130px;
+    border-radius: 50%; background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.2); pointer-events: auto; touch-action: none;
+  }
+  #joy-stick {
+    position: absolute; top: 50%; left: 50%; width: 52px; height: 52px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: rgba(56, 189, 248, 0.85); box-shadow: 0 0 14px rgba(56,189,248,0.6);
+  }
+  #action-btns {
+    position: absolute; bottom: 28px; right: 26px; display: flex; gap: 14px; pointer-events: auto;
+  }
+  .act-btn {
+    width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3);
+    background: rgba(15, 23, 42, 0.88); color: #fff; font-weight: 800; font-size: 14px;
+    display: flex; align-items: center; justify-content: center; touch-action: none;
+  }
+  .act-btn:active { transform: scale(0.92); background: rgba(56, 189, 248, 0.5); }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(5, 8, 15, 0.94); z-index: 30;
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .card {
+    background: #111827; border: 1px solid rgba(255,255,255,0.15); border-radius: 18px;
+    padding: 20px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+  }
+  .card h2 { margin-bottom: 10px; color: #38bdf8; font-size: 21px; }
+  .input {
+    width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #334155;
+    background: #0f172a; color: #fff; font-size: 15px; margin-bottom: 10px;
+  }
+  .btn {
+    width: 100%; padding: 11px; border-radius: 10px; border: none;
+    background: #0284c7; color: #fff; font-weight: 800; font-size: 14px; cursor: pointer;
+    margin-bottom: 8px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-danger { background: #dc2626; }
+  .btn-warn { background: #d97706; }
+  .btn-ok { background: #059669; }
+  .btn-purple { background: #7c3aed; }
+  .btn-ghost { background: #1e293b; border: 1px solid #334155; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .hidden { display: none !important; }
+
+  .top-profile-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1e293b; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;
+    border: 1px solid #334155; font-size: 13px;
+  }
+  .pts-pill {
+    background: rgba(250, 204, 21, 0.16); color: #facc15; border: 1px solid rgba(250,204,21,0.4);
+    padding: 4px 10px; border-radius: 999px; font-weight: 900;
+  }
+
+  .room-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .room-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1e293b; padding: 10px 14px; border-radius: 12px; border: 1px solid #334155;
+    cursor: pointer;
+  }
+  .room-item:hover { border-color: #38bdf8; }
+  .room-badge { background: #0284c7; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+
+  .tabs-row { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab-btn {
+    flex: 1; min-width: 75px; padding: 8px; border-radius: 10px; border: 1px solid #334155;
+    background: #0f172a; color: #cbd5e1; font-weight: 800; font-size: 12px; cursor: pointer;
+  }
+  .tab-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .shop-item {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 10px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .shop-item.equipped { border-color: #4ade80; box-shadow: 0 0 0 1px rgba(74,222,128,0.4); }
+  .shop-title { font-size: 13px; font-weight: 800; color: #fff; }
+  .shop-sub { font-size: 11px; color: #94a3b8; }
+  .shop-btn {
+    width: 100%; padding: 7px; border-radius: 8px; border: none; font-weight: 800;
+    font-size: 12px; cursor: pointer; background: #0284c7; color: #fff;
+  }
+  .shop-btn.equip { background: #059669; }
+  .shop-btn.equipped-btn { background: #334155; color: #4ade80; }
+
+  .waiting-players {
+    background: #0f172a; border: 1px solid #334155; border-radius: 12px;
+    padding: 10px; margin-bottom: 12px; max-height: 160px; overflow-y: auto;
+  }
+  .w-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;
+  }
+  .w-row:last-child { border-bottom: none; }
+
+  #secret-dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: #1e293b; margin-right: 6px; cursor: pointer; vertical-align: middle;
+  }
+
+
+  .shop-card { max-width: 820px; }
+  .shop-layout { display: grid; grid-template-columns: 270px 1fr; gap: 14px; align-items: stretch; }
+  @media (max-width: 720px) {
+    .shop-layout { grid-template-columns: 1fr; }
+    #shop-avatar-box { height: 220px; }
+  }
+  #shop-avatar-box {
+    position: relative; background: radial-gradient(circle at top, #1e293b, #090f1d);
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 14px;
+    height: 360px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  #shop-avatar-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #shop-avatar-canvas:active { cursor: grabbing; }
+  .shop-avatar-label {
+    position: absolute; top: 8px; right: 8px; background: rgba(15,23,42,0.82);
+    padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; color: #38bdf8;
+    border: 1px solid rgba(255,255,255,0.12); pointer-events: none;
+  }
+  .shop-avatar-hint {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.78); padding: 3px 9px; border-radius: 99px; font-size: 10px; color: #cbd5e1;
+    white-space: nowrap; pointer-events: none;
+  }
+  #shop-admin-btn {
+    position: fixed; top: 14px; right: 14px; z-index: 40;
+    background: rgba(124, 58, 237, 0.95); border: 1px solid rgba(255,255,255,0.28);
+    color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.45);
+  }
+  #admin-trigger {
+    position: absolute; top: 14px; right: 14px; pointer-events: auto;
+    background: rgba(124, 58, 237, 0.92); border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+
+
+  #dance-trigger {
+    position: absolute; top: 14px; right: 112px; pointer-events: auto;
+    background: rgba(2, 132, 199, 0.92); border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  #dance-quick-bar {
+    position: fixed; bottom: 108px; right: 20px; z-index: 16; pointer-events: auto;
+    display: flex; flex-wrap: wrap; gap: 6px; max-width: 260px; justify-content: flex-end;
+    background: rgba(10, 15, 25, 0.86); border: 1px solid rgba(255,255,255,0.16);
+    padding: 8px; border-radius: 12px; backdrop-filter: blur(6px);
+  }
+  .dance-chip {
+    background: #1e293b; border: 1px solid #38bdf8; color: #fff;
+    padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .dance-chip.active-dance {
+    background: #059669; border-color: #4ade80;
+  }
+
+  #toast {
+    position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+    background: rgba(234, 179, 8, 0.96); color: #000; font-weight: 900;
+    padding: 8px 18px; border-radius: 99px; font-size: 13px; z-index: 45;
+  }
+</style>
+</head>
+<body>
+
+<div id="fx-overlay"></div>
+<div id="toast" class="hidden"></div>
+
+<div id="hud" class="hidden">
+  <div id="net-badge">🟢 الغرفة: <b id="hud-room">-</b> | الأحياء: <span id="player-count">1</span> | نقاطك: <b id="hud-points">0</b></div>
+  <button id="dance-trigger">💃 رقصات</button>
+  <button id="admin-trigger" class="hidden">⚡ لوحة الأدمن</button>
+  <div id="dance-quick-bar" class="hidden"></div>
+  <div id="top-bar">
+    <div id="event-title">الوضع العادي</div>
+    <div id="timer-box">4.0</div>
+    <div id="status-line">الجولة 1 • البقاء للأقوى</div>
+  </div>
+  <div id="crosshair"></div>
+</div>
+
+<div id="controls-mobile" class="hidden">
+  <div id="joy-zone"><div id="joy-stick"></div></div>
+  <div id="action-btns">
+    <button class="act-btn" id="btn-dash">اندفاع</button>
+    <button class="act-btn" id="btn-jump">قفز</button>
+  </div>
+</div>
+
+<!-- 1. شاشة تسجيل الدخول وحفظ الحساب -->
+<div id="login-modal" class="modal">
+  <div class="card">
+    <h2>تسجيل الدخول <span id="secret-dot" title=""></span></h2>
+    <p style="font-size:13px;color:#94a3b8;margin-bottom:12px;">سجل دخولك عشان تحفظ نقاطك وملبوساتك وما يضيع تعبك.</p>
+
+    <input id="login-user" class="input" placeholder="اسم المستخدم..." maxlength="16">
+    <input id="login-pass" type="password" class="input" placeholder="كلمة المرور (لحماية حسابك)..." maxlength="24">
+
+    <button id="btn-login-submit" class="btn btn-ok">دخول وحفظ الحساب</button>
+
+    <!-- تفعيل الأدمن بدون رمز -->
+    <div id="pre-admin-box" class="hidden" style="background:#0f172a;padding:12px;border-radius:12px;border:1px solid #334155;margin-top:8px;">
+      <button id="btn-activate-admin" class="btn btn-purple" style="margin-bottom:0;">تفعيل صلاحيات الأدمن (بدون رمز)</button>
+      <div id="admin-active-tag" class="hidden" style="color:#4ade80;font-size:12px;font-weight:800;margin-top:6px;">✅ تم تفعيل الأدمن لحسابك.</div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. شاشة الغرف الرئيسية -->
+<div id="lobby-modal" class="modal hidden">
+  <div class="card">
+    <div class="top-profile-bar">
+      <div>👤 <b id="profile-name">لاعب</b> <span id="profile-title" style="color:#38bdf8;font-size:11px;"></span></div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="pts-pill">⭐ <span id="profile-points">0</span> نقطة</span>
+        <button id="btn-logout" class="btn-ghost" style="padding:4px 8px;border-radius:8px;color:#f87171;font-size:11px;cursor:pointer;">خروج</button>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button id="btn-open-shop" class="btn btn-purple" style="margin-bottom:0;">🛍️ متجر السكن (قبعات ونظارات)</button>
+      <button id="btn-open-lb" class="btn btn-warn" style="margin-bottom:0;">🏆 ليدر بورد العملات</button>
+    </div>
+
+    <div id="lobby-inf-admin-box" class="hidden" style="background:#0f172a;padding:10px 12px;border-radius:12px;border:1px solid #22c55e;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <span style="font-size:12px;color:#4ade80;font-weight:800;">⚡ أدمن البداية: النقاط اللانهائية</span>
+      <button id="btn-lobby-inf-pts" class="btn btn-ok" style="width:auto;padding:7px 14px;margin-bottom:0;font-size:12px;">♾️ تفعيل نقاط لا نهائية</button>
+    </div>
+
+
+
+    <p style="font-size:12px;color:#38bdf8;font-weight:700;margin-bottom:6px;">الغرف الجاهزة (دخول مكان الانتظار):</p>
+    <div class="room-list">
+      <div class="room-item" onclick="enterWaitingRoom('G-1')">
+        <div><b>🔥 حلبة المحترفين</b><div style="font-size:11px;color:#94a3b8;">الغرفة: G-1 • الهوست يبدأ</div></div>
+        <span class="room-badge">دخول الغرفة</span>
+      </div>
+      <div class="room-item" onclick="enterWaitingRoom('G-2')">
+        <div><b>⚡ ساحة الفوضى</b><div style="font-size:11px;color:#94a3b8;">الغرفة: G-2 • مودات كل 4 ثواني</div></div>
+        <span class="room-badge">دخول الغرفة</span>
+      </div>
+      <div class="room-item" onclick="enterWaitingRoom('G-3')">
+        <div><b>👑 تحدي الأخوياء</b><div style="font-size:11px;color:#94a3b8;">الغرفة: G-3 • غرفة خاصة</div></div>
+        <span class="room-badge">دخول الغرفة</span>
+      </div>
+    </div>
+
+    <p style="font-size:12px;color:#facc15;font-weight:700;margin-bottom:6px;">أو اصنع / ادخل غرفة برمز خاص:</p>
+    <div style="display:flex;gap:8px;">
+      <input id="custom-room-input" class="input" placeholder="اكتب رمز الغرفة (مثلاً: 777)" style="margin-bottom:0;">
+      <button id="btn-custom-room" class="btn btn-ok" style="width:135px;margin-bottom:0;">صنع / دخول</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. غرفة الانتظار (قبل بدء القيم) -->
+<div id="waiting-modal" class="modal hidden">
+  <div class="card">
+    <h2>غرفة الانتظار: <span id="wait-room-code" style="color:#facc15;">-</span></h2>
+    <p id="wait-rule-text" style="font-size:12px;color:#94a3b8;margin-bottom:10px;">إذا كنت لحالك تبدأ مع 4 روبوتات، وإذا معك لاعبون تبدأ بدون روبوتات.</p>
+
+    <div class="waiting-players" id="waiting-players-list"></div>
+
+    <button id="btn-host-start" class="btn btn-ok">▶️ ابدأ الجولة الآن (للهوست)</button>
+    <div id="client-wait-msg" class="hidden" style="text-align:center;padding:10px;background:#0f172a;border-radius:10px;color:#38bdf8;font-size:13px;font-weight:700;margin-bottom:8px;">
+      ⏳ بانتظار الهوست ليبدأ الجولة...
+    </div>
+    <button id="btn-leave-waiting" class="btn btn-danger">🚪 مغادرة الغرفة</button>
+  </div>
+</div>
+
+<!-- 4b. ليدر بورد أكثر الأشخاص عملات -->
+<div id="leaderboard-modal" class="modal hidden">
+  <div class="card">
+    <h2>🏆 ليدر بورد أكثر اللاعبين عملات</h2>
+    <p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">ترتيب الحسابات المحفوظة واللاعبين الأونلاين حسب رصيد العملات.</p>
+    <div id="leaderboard-list" class="waiting-players" style="max-height:260px;"></div>
+    <button id="btn-close-lb" class="btn btn-ghost">رجوع للغرف</button>
+  </div>
+</div>
+
+<!-- 4. متجر السكن والتعديل -->
+<div id="shop-modal" class="modal hidden">
+  <button id="shop-admin-btn" class="hidden" onclick="openAdminFromShop()">⚡ لوحة الأدمن</button>
+  <div class="card shop-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 style="margin-bottom:0;">🛍️ متجر السكن والتعديل</h2>
+      <span class="pts-pill">⭐ <span id="shop-points">0</span> نقطة</span>
+    </div>
+
+    <div class="shop-layout" dir="ltr">
+      <div id="shop-avatar-box">
+        <div class="shop-avatar-label" dir="rtl">🧍 مجسمك (روبلوكس ستايل)</div>
+        <canvas id="shop-avatar-canvas"></canvas>
+        <div class="shop-avatar-hint" dir="rtl">اسحب لتدوير الشخصية</div>
+      </div>
+
+      <div dir="rtl">
+        <div class="tabs-row">
+          <button class="tab-btn active" data-cat="hats" onclick="setShopCat('hats', this)">🎩 قبعات</button>
+          <button class="tab-btn" data-cat="glasses" onclick="setShopCat('glasses', this)">🕶️ نظارات</button>
+          <button class="tab-btn" data-cat="extras" onclick="setShopCat('extras', this)">🎭 إكسسوارات</button>
+          <button class="tab-btn" data-cat="skins" onclick="setShopCat('skins', this)">🎨 ألوان وأزياء</button>
+          <button class="tab-btn" data-cat="body_colors" onclick="setShopCat('body_colors', this)">🧍 لون الجسم</button>
+          <button class="tab-btn" data-cat="dances" onclick="setShopCat('dances', this)">💃 رقصات</button>
+      <button id="tab-admin-only" class="tab-btn hidden" data-cat="admin_items" onclick="setShopCat('admin_items', this)" style="border-color:#c084fc;color:#e9d5ff;">⚡ أدمن فقط</button>
+        </div>
+
+        <div id="shop-items-container" class="shop-grid"></div>
+      </div>
+    </div>
+
+    <button id="btn-close-shop" class="btn btn-ghost" style="margin-top:10px;">رجوع للغرف</button>
+  </div>
+</div>
+
+<!-- 5. شاشة الفوز (+1 نقطة) -->
+<div id="win-modal" class="modal hidden">
+  <div class="card" style="text-align:center;">
+    <h2 style="color:#4ade80;font-size:28px;">🏆 مبروك أنت فزت!</h2>
+    <p style="font-size:14px;color:#e2e8f0;margin-bottom:8px;">صمدت للنهاية وحصلت على <b style="color:#facc15;">+1 نقطة</b>!</p>
+    <p style="font-size:13px;color:#94a3b8;margin-bottom:16px;">رصيدك الحالي: <b id="win-total-points" style="color:#facc15;">0</b> نقطة</p>
+    <button id="btn-win-lobby" class="btn btn-ok">🏠 العودة للغرف والمتجر</button>
+    <button id="btn-win-again" class="btn">🔁 جولة جديدة</button>
+  </div>
+</div>
+
+<!-- 6. شاشة الخسارة والخروج من القيم -->
+<div id="gameover-modal" class="modal hidden">
+  <div class="card" style="text-align:center;">
+    <h2 style="color:#ef4444;font-size:26px;">💀 خسرت وطلعت من القيم!</h2>
+    <p style="font-size:14px;color:#cbd5e1;margin-bottom:16px;">طحت خارج الحلبة وتم إقصاؤك من الجولة.</p>
+    <button id="btn-back-lobby" class="btn">🏠 الرجوع للغرف</button>
+    <button id="btn-rejoin-room" class="btn btn-ok">🔄 دخول غرفة الانتظار</button>
+  </div>
+</div>
+
+<!-- 7. لوحة تحكم الأدمن داخل اللعبة -->
+<div id="admin-modal" class="modal hidden">
+  <div class="card">
+    <h2>⚡ لوحة تحكم الأدمن</h2>
+    <p style="font-size:12px;color:#38bdf8;margin-bottom:6px;">تفعيل مود فوري للجميع:</p>
+    <div class="grid-3">
+      <button class="btn" onclick="adminForceEvent('fragile')">🧱 أرضيات هشة</button>
+      <button class="btn" onclick="adminForceEvent('moon')">🌙 جاذبية القمر</button>
+      <button class="btn" onclick="adminForceEvent('speed')">⚡ سرعة جنونية</button>
+      <button class="btn" onclick="adminForceEvent('ice')">❄️ أرض زلقة</button>
+      <button class="btn" onclick="adminForceEvent('shock')">💥 موجة صدمة</button>
+      <button class="btn" onclick="adminForceEvent('reverse')">🔄 عكس التحكم</button>
+      <button class="btn" onclick="adminForceEvent('lowvis')">🌫️ ضباب كثيف</button>
+      <button class="btn" onclick="adminForceEvent('lava')">🌋 حمم بركانية</button>
+      <button class="btn" onclick="adminForceEvent('superjump')">🦘 قفز خارق</button>
+      <button class="btn" onclick="adminForceEvent('meteor')">☄️ نيزك الساحة</button>
+      <button class="btn" onclick="adminForceEvent('shrink')">📐 تقلص الأطراف</button>
+      <button class="btn" onclick="adminForceEvent('normal')">✅ وضع عادي</button>
+    </div>
+
+    <p style="font-size:12px;color:#facc15;margin:10px 0 6px;">التحكم بالساحة واللاعبين:</p>
+    <div class="grid-2">
+      <button class="btn btn-warn" onclick="adminDropTiles()">🕳️ إسقاط 15 بلاطة</button>
+      <button class="btn btn-warn" onclick="adminSlowOthers()">🐌 تجميد/إبطاء الكل</button>
+      <button class="btn btn-warn" onclick="adminLaunchAll()">🚀 قذف الجميع للأعلى</button>
+      <button class="btn btn-danger" onclick="adminRestartRound()">🔁 إعادة الجولة</button>
+      <button class="btn btn-ok" onclick="adminAddBot()">➕ إضافة بوت</button>
+      <button class="btn btn-warn" onclick="adminKickBots()">🤖 طرد البوتات</button>
+    </div>
+
+    <p style="font-size:12px;color:#4ade80;margin:10px 0 6px;">صلاحياتك الخاصة:</p>
+    <div class="grid-2">
+      <button class="btn btn-ok" id="btn-god" onclick="toggleGodMode()">🛡️ منع السقوط: إيقاف</button>
+      <button class="btn btn-ok" id="btn-fly" onclick="toggleFlyMode()">🪽 الطيران: إيقاف</button>
+      <button class="btn btn-ok" id="btn-super" onclick="toggleSuperStats()">⚡ سرعة خارقة: إيقاف</button>
+      <button class="btn btn-purple" id="btn-immune" onclick="toggleImmunity()">👑 حصانة من المودات: إيقاف</button>
+    </div>
+    <button id="btn-admin-close" class="btn" style="background:#334155;margin-top:8px;">رجوع للعبة</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const WS_URL = "wss://boild-1.onrender.com";
+const SECRET_KEY = "67";
+const ROUND_INTERVAL = 4.0;
+const STORAGE_KEY = "arena4s_accounts_v2";
+
+const SHOP_CATALOG = {
+  hats: [
+    { id: "hat_none", name: "بدون قبعة", price: 0, desc: "بدون قبعة" },
+    { id: "hat_cap", name: "🧢 كاب رياضي أزرق", price: 1, desc: "كاب رياضي خفيف" },
+    { id: "hat_beanie", name: "🧶 قبعة شتوية حمراء", price: 2, desc: "قبعة شتوية دافئة" },
+    { id: "hat_neon", name: "💡 قبعة نيون سماوية", price: 3, desc: "إضاءة نيون واضحة" },
+    { id: "hat_crown", name: "👑 تاج الأبطال الذهبي", price: 5, desc: "تاج ملكي ذهبي" },
+    { id: "hat_horns", name: "😈 قرون الشبح القرمزية", price: 6, desc: "قرون جريئة في الحلبة" },
+    { id: "hat_samurai", name: "⛩️ خوذة الساموراي", price: 5, desc: "خوذة حربية مميزة" },
+    { id: "hat_tophat", name: "🎩 قبعة القائد الفاخرة", price: 4, desc: "إطلالة رسمية أنيقة" },
+    { id: "hat_astronaut", name: "🧑‍🚀 خوذة الفضاء", price: 6, desc: "خوذة رواد الفضاء" },
+    { id: "hat_viking", name: "🪓 خوذة الفايكنغ", price: 7, desc: "خوذة محارب بقرون جانبية" },
+    { id: "hat_sun_visor", name: "☀️ قناع الشمس الرياضي", price: 2, desc: "واقي رياضي سريع" },
+    { id: "hat_royal_star", name: "🌟 تاج النجمة الملكية", price: 8, desc: "تاج نجمي لامع" },
+    { id: "hat_ninja_hood", name: "🥷 قلنسوة النينجا", price: 5, desc: "غطاء رأس تكتيكي سريع" },
+    { id: "hat_wizard", name: "🧙‍♂️ قبعة الساحر", price: 6, desc: "قبعة سحرية غامضة" },
+    { id: "hat_pirate", name: "🏴‍☠️ قبعة القرصان", price: 5, desc: "قبعة بحّار جريء" },
+    { id: "hat_cyber_helm", name: "🤖 خوذة السايبورغ", price: 7, desc: "خوذة رقمية متطورة" },
+    { id: "hat_dj_ears", name: "🎧 سماعة الدي جي", price: 4, desc: "سماعات إيقاع واضحة" },
+    { id: "hat_halo_crown", name: "😇 إكليل النور", price: 9, desc: "إكليل مضيء فاخر" }
+  ],
+  glasses: [
+    { id: "gl_none", name: "بدون نظارة", price: 0, desc: "بدون نظارة" },
+    { id: "gl_sun", name: "🕶️ نظارة شمسية سوداء", price: 1, desc: "نظارة شمسية كلاسيكية" },
+    { id: "gl_cyber", name: "🥽 نظارة سايبربانك", price: 3, desc: "عدسة نيون مستقبلية" },
+    { id: "gl_gold", name: "✨ نظارة ذهبية فاخرة", price: 4, desc: "إطار ذهبي لامع" },
+    { id: "gl_red", name: "🔴 نظارة ليزر حمراء", price: 5, desc: "إضاءة حمراء حادة" },
+    { id: "gl_emerald", name: "🟢 نظارة الزمرد", price: 4, desc: "عدسة خضراء متوهجة" },
+    { id: "gl_violet", name: "🟣 نظارة البنفسج", price: 4, desc: "عدسة بنفسجية نيون" },
+    { id: "gl_shutter", name: "🕶️ نظارة الخطوط", price: 3, desc: "ستايل شبابي عصري" },
+    { id: "gl_pilot", name: "✈️ نظارة الطيار", price: 5, desc: "نظارة طيران احترافية" },
+    { id: "gl_pixel", name: "👾 نظارة البكسل", price: 6, desc: "تصميم ألعاب كلاسيكي" },
+    { id: "gl_neon_pink", name: "🩷 نظارة وردي نيون", price: 4, desc: "عدسة وردية مضيئة" },
+    { id: "gl_visor_x", name: "⚡ قناع الرؤية X", price: 6, desc: "قناع عيني حاد" },
+    { id: "gl_monocle", name: "🧐 عدسة النبلاء", price: 3, desc: "لمسة كلاسيكية راقية" },
+    { id: "gl_vr_pro", name: "🕶️ نظارة الواقع الافتراضي", price: 7, desc: "نظارة تقنية واسعة" }
+  ],
+  extras: [
+    { id: "ex_none", name: "بدون إكسسوار", price: 0, desc: "بدون إكسسوار إضافي" },
+    { id: "ex_jet", name: "🪽 أجنحة النجاة البيضاء", price: 3, desc: "أجنحة بيضاء خلف الظهر" },
+    { id: "ex_halo", name: "😇 هالة الفائزين", price: 4, desc: "حلقة مضيئة فوق الرأس" },
+    { id: "ex_pack", name: "🎒 حقيبة المغامر", price: 2, desc: "حقيبة ظهر عملية" },
+    { id: "ex_title_pro", name: "🏅 لقب: صائد الجولات", price: 3, desc: "يظهر بجانب اسمك" },
+    { id: "ex_dragon_wings", name: "🐉 أجنحة التنين الأسطورية", price: 15, desc: "أجنحة عملاقة ذهبية ونارية" },
+    { id: "ex_galaxy_orb", name: "🌌 هالة المجرة الكونية", price: 15, desc: "هالة كونية متعددة الطبقات" },
+    { id: "ex_cape_red", name: "🧣 عباءة البطل الحمراء", price: 4, desc: "عباءة حماسية خلف الظهر" },
+    { id: "ex_cape_gold", name: "👑 عباءة الملك الذهبية", price: 8, desc: "عباءة ملكية فاخرة" },
+    { id: "ex_shield_ring", name: "🛡️ درع الطاقة الدائري", price: 7, desc: "حلقة طاقة حول الشخصية" },
+    { id: "ex_katana_back", name: "⚔️ سيف الظهر المزدوج", price: 9, desc: "سيفان خلف الظهر" },
+    { id: "ex_spark_crown", name: "⚡ شرارة البرق", price: 6, desc: "تأثير طاقة برق" },
+    { id: "ex_fire_ring", name: "🔥 حلقة اللهب", price: 8, desc: "طاقة نارية حول الوسط" },
+    { id: "ex_ice_crystal", name: "❄️ بلورة الجليد", price: 6, desc: "هالة جليدية باردة" },
+    { id: "ex_star_trail", name: "⭐ مدار النجوم", price: 7, desc: "مدار نجمي دوار" },
+    { id: "ex_thunder_axe", name: "🪓 فأس الرعد الخلفية", price: 10, desc: "فأس قتالية خلف الظهر" },
+    { id: "ex_demon_tail", name: "🔥 ذيل الشبح المتوهج", price: 8, desc: "ذيل خلفي متحرك" }
+  ],
+  skins: [
+    { id: "sk_default", name: "🔵 أزرق الحلبة", price: 0, color: 0x0284c7, desc: "اللون الأساسي" },
+    { id: "sk_crimson", name: "🔴 أحمر ناري", price: 1, color: 0xdc2626, desc: "زي أحمر جريء" },
+    { id: "sk_emerald", name: "🟢 أخضر زمردي", price: 2, color: 0x059669, desc: "زي أخضر واضح" },
+    { id: "sk_violet", name: "🟣 بنفسجي ملكي", price: 3, color: 0x7c3aed, desc: "زي بنفسجي فخم" },
+    { id: "sk_gold", name: "🟡 ذهبي متوهج", price: 5, color: 0xeab308, desc: "زي ذهبي مميز" },
+    { id: "sk_shadow", name: "⚫ أسود الشبح", price: 4, color: 0x1e293b, desc: "زي داكن غامض" },
+    { id: "sk_mythic_15", name: "💎 زي الأساطير الماسي", price: 15, color: 0x06b6d4, desc: "زي ماسي فاخر" },
+    { id: "sk_orange_rush", name: "🟠 برتقالي السرعة", price: 2, color: 0xf97316, desc: "زي برتقالي نابض" },
+    { id: "sk_pink_pop", name: "🩷 وردي الفوضى", price: 3, color: 0xec4899, desc: "زي وردي لافت" },
+    { id: "sk_lime_volt", name: "💚 أخضر الفولت", price: 4, color: 0x65a30d, desc: "زي أخضر عالي الطاقة" },
+    { id: "sk_ice_frost", name: "🧊 أزرق الجليد", price: 5, color: 0x38bdf8, desc: "زي جليدي بارد" },
+    { id: "sk_royal_ruby", name: "❤️ أحمر الياقوت", price: 7, color: 0xbe123c, desc: "زي ياقوتي ملكي" }
+  ],
+  body_colors: [
+    { id: "bc_skin", name: "🏻 بشرة فاتحة", price: 0, color: 0xf1c27d, desc: "مجاني • لون جسم كلاسيكي فاتح" },
+    { id: "bc_tan", name: "🏽 بشرة حنطية", price: 0, color: 0xd99b66, desc: "مجاني • لون جسم حنطي دافئ" },
+    { id: "bc_bronze", name: "🏾 بشرة برونزية", price: 0, color: 0xa5693f, desc: "مجاني • لون جسم برونزي مميز" },
+    { id: "bc_dark", name: "🏿 بشرة داكنة", price: 0, color: 0x5c3a21, desc: "مجاني • لون جسم داكن عميق" },
+    { id: "bc_cyan", name: "🩵 جسم نيون سماوي", price: 2, color: 0x22d3ee, desc: "لون مميز • نيون سماوي لامع" },
+    { id: "bc_pink", name: "🩷 جسم وردي نيون", price: 2, color: 0xf472b6, desc: "لون مميز • نيون وردي واضح" },
+    { id: "bc_lime", name: "💚 جسم أخضر نيون", price: 2, color: 0x4ade80, desc: "لون مميز • نيون أخضر مضيء" },
+    { id: "bc_ghost", name: "👻 جسم أبيض شبح", price: 3, color: 0xf8fafc, desc: "لون مميز • أبيض شبح ناصع" },
+    { id: "bc_lava_glow", name: "🔥 جسم بركاني متوهج", price: 4, color: 0xff4500, desc: "لون مميز • توهج بركاني نادر" },
+    { id: "bc_gold_metal", name: "🥇 جسم ذهبي معدني", price: 5, color: 0xfacc15, desc: "لون مميز • لمعة ذهبية" },
+    { id: "bc_purple_void", name: "🔮 جسم بنفسجي غامض", price: 4, color: 0xc084fc, desc: "لون مميز • بنفسجي متوهج" }
+  ],
+  dances: [
+    { id: "dn_free_wave", name: "👋 رقصة الترحيب المجانية", price: 0, desc: "مجانية • حركة ترحيب واهتزاز مرح" },
+    { id: "dn_spin_hype", name: "🌀 رقصة الدوران الحماسية", price: 2, desc: "دوران سريع وقفزة حماسية" },
+    { id: "dn_break_groove", name: "🕺 رقصة البريك الأسطورية", price: 4, desc: "حركة جانبية إيقاعية مميزة" },
+    { id: "dn_victory_flex", name: "🏆 رقصة النصر الملكية", price: 6, desc: "احتفال ملكي عالي الطاقة" },
+    { id: "dn_robot_pulse", name: "🤖 رقصة الروبوت", price: 3, desc: "حركات ميكانيكية متناغمة" },
+    { id: "dn_turbo_bounce", name: "⚡ رقصة التوربو", price: 5, desc: "قفزات سريعة متتالية" }
+  ],
+  admin_items: [
+    { id: "adm_crown_god", name: "👑 تاج الإمبراطور الخارق", price: 0, adminOnly: true, desc: "للأدمن فقط • تاج ضخم مشع" },
+    { id: "adm_aura_void", name: "🌀 هالة الفراغ السحيق", price: 0, adminOnly: true, desc: "للأدمن فقط • هالة طاقة بنفسجية" },
+    { id: "adm_visor_omega", name: "🕶️ قناع أوميغا الناري", price: 0, adminOnly: true, desc: "للأدمن فقط • قناع هجومي مميز" },
+    { id: "adm_wings_celestial", name: "✨ أجنحة السماء المطلقة", price: 0, adminOnly: true, desc: "للأدمن فقط • أجنحة سماوية ضخمة" }
+  ]
+};
+
+const EVENTS = {
+  normal:    { name: "✅ الوضع العادي", fx: "none", color: "#38bdf8" },
+  fragile:   { name: "🧱 أرضيات هشة!", fx: "inset 0 0 40px rgba(239,68,68,0.5)", color: "#f87171" },
+  moon:      { name: "🌙 جاذبية القمر!", fx: "inset 0 0 40px rgba(168,85,247,0.5)", color: "#c084fc" },
+  speed:     { name: "⚡ سرعة جنونية!", fx: "inset 0 0 45px rgba(250,204,21,0.55)", color: "#facc15" },
+  ice:       { name: "❄️ أرض زلقة!", fx: "inset 0 0 45px rgba(56,189,248,0.6)", color: "#7dd3fc" },
+  shock:     { name: "💥 موجة صدمة!", fx: "inset 0 0 50px rgba(249,115,22,0.6)", color: "#fb923c" },
+  reverse:   { name: "🔄 عكس التحكم!", fx: "inset 0 0 45px rgba(236,72,153,0.55)", color: "#f472b6" },
+  lowvis:    { name: "🌫️ ضباب كثيف!", fx: "inset 0 0 70px rgba(148,163,184,0.6)", color: "#cbd5e1" },
+  lava:      { name: "🌋 أرضية حمم (اقفز!)", fx: "inset 0 0 55px rgba(220,38,38,0.65)", color: "#ef4444" },
+  superjump: { name: "🦘 قفز خارق!", fx: "inset 0 0 40px rgba(34,197,94,0.5)", color: "#4ade80" },
+  meteor:    { name: "☄️ سقوط نيازك!", fx: "inset 0 0 50px rgba(234,88,12,0.6)", color: "#fb923c" },
+  shrink:    { name: "📐 تقلص الأطراف!", fx: "inset 0 0 45px rgba(139,92,246,0.55)", color: "#a78bfa" }
+};
+
+// بيانات الحساب والحفظ
+let accounts = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+let currentUser = null;
+
+function defaultProfile(username) {
+  return {
+    username,
+    points: 0,
+    owned: ["hat_none", "gl_none", "ex_none", "sk_default", "bc_skin", "dn_free_wave"],
+    equipped: { hats: "hat_none", glasses: "gl_none", extras: "ex_none", skins: "sk_default", body_colors: "bc_skin", dances: "dn_free_wave", admin_items: "adm_none" },
+    equippedMulti: ["sk_default", "bc_skin", "dn_free_wave"]
+  };
+}
+
+function getEquippedMulti() {
+  if (!currentUser) return [];
+  if (!Array.isArray(currentUser.equippedMulti)) {
+    currentUser.equippedMulti = Object.values(currentUser.equipped || {}).filter(v => v && !String(v).endsWith("_none"));
+  }
+  return currentUser.equippedMulti;
+}
+
+function isItemActiveMulti(id) {
+  if (id && String(id).endsWith("_none")) return false;
+  return getEquippedMulti().includes(id);
+}
+
+function ensureStarterDance() {
+  if (!currentUser) return;
+  if (!Array.isArray(currentUser.owned)) currentUser.owned = [];
+  if (!currentUser.equipped) currentUser.equipped = {};
+  if (!currentUser.owned.includes("dn_free_wave")) currentUser.owned.push("dn_free_wave");
+  if (!currentUser.equipped.dances) currentUser.equipped.dances = "dn_free_wave";
+  saveAccounts();
+}
+
+function saveAccounts() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+}
+
+function formatPoints(pts) {
+  return infinitePoints ? "♾️" : String(pts);
+}
+
+function refreshProfileUI() {
+  if (!currentUser) return;
+  if (infinitePoints) currentUser.points = 999999999;
+  const displayPts = formatPoints(currentUser.points);
+  document.getElementById("profile-name").textContent = currentUser.username;
+  document.getElementById("profile-points").textContent = displayPts;
+  document.getElementById("shop-points").textContent = displayPts;
+  document.getElementById("hud-points").textContent = displayPts;
+  document.getElementById("win-total-points").textContent = displayPts;
+  const exItem = SHOP_CATALOG.extras.find(x => x.id === currentUser.equipped.extras);
+  document.getElementById("profile-title").textContent = (exItem && exItem.id === "ex_title_pro") ? "• صائد الجولات" : "";
+}
+
+function switchModal(hideId, showId) {
+  document.getElementById(hideId).classList.add("hidden");
+  document.getElementById(showId).classList.remove("hidden");
+}
+
+// تسجيل الدخول
+document.getElementById("secret-dot").onclick = () => {
+  document.getElementById("pre-admin-box").classList.toggle("hidden");
+  applyAdminState(true);
+  document.getElementById("admin-active-tag").classList.remove("hidden");
+};
+
+let infinitePoints = false;
+
+function enableInfinitePoints() {
+  infinitePoints = true;
+  if (currentUser) {
+    currentUser.points = 999999999;
+    saveAccounts();
+    refreshProfileUI();
+  }
+  showToast("♾️ تم تفعيل النقاط اللانهائية!");
+}
+
+function isMajedName(name) {
+  const clean = (name || "").trim().toLowerCase();
+  return clean === "ماجد" || clean === "majed";
+}
+
+function isMajedAccount() {
+  const typedUser = (document.getElementById("login-user").value || "").trim();
+  const activeUser = currentUser && currentUser.username ? currentUser.username.trim() : "";
+  return isMajedName(typedUser) || isMajedName(activeUser);
+}
+
+function applyAdminState(enabled) {
+  isAdmin = !!enabled;
+  if (isAdmin) {
+    enableInfinitePoints();
+  }
+  syncAdminUI();
+}
+
+function syncAdminUI() {
+  const majedAllowed = !!(isAdmin || isMajedAccount());
+  if (majedAllowed) isAdmin = true;
+  const startInfBox = document.getElementById("lobby-inf-admin-box");
+  if (startInfBox) {
+    startInfBox.classList.toggle("hidden", !majedAllowed);
+  }
+  const inGameAllowed = !!(majedAllowed && inMatch);
+  document.getElementById("admin-trigger").classList.toggle("hidden", !inGameAllowed);
+  const shopAdmBtn = document.getElementById("shop-admin-btn");
+  if (shopAdmBtn) {
+    shopAdmBtn.classList.add("hidden");
+  }
+}
+
+function openAdminFromShop() {
+  applyAdminState(true);
+  document.getElementById("admin-modal").classList.remove("hidden");
+}
+
+document.getElementById("btn-activate-admin").onclick = () => {
+  applyAdminState(true);
+  document.getElementById("admin-active-tag").classList.remove("hidden");
+  showToast("✅ تم تفعيل صلاحيات الأدمن بدون رمز + نقاط لا نهائية");
+};
+
+
+
+document.getElementById("btn-lobby-inf-pts").onclick = () => {
+  enableInfinitePoints();
+};
+
+document.getElementById("btn-login-submit").onclick = () => {
+  const u = document.getElementById("login-user").value.trim();
+  const p = document.getElementById("login-pass").value.trim();
+  if (!u || !p) { showToast("اكتب اسم المستخدم وكلمة المرور"); return; }
+
+  if (!accounts[u]) {
+    accounts[u] = { pass: p, profile: defaultProfile(u) };
+    saveAccounts();
+    showToast("🎉 تم إنشاء حسابك الجديد وحفظه!");
+  } else {
+    if (accounts[u].pass !== p) {
+      showToast("❌ كلمة المرور غير صحيحة لهذا الحساب");
+      return;
+    }
+    showToast("👋 مرحبًا بعودتك، تم استرجاع حسابك!");
+  }
+  currentUser = accounts[u].profile;
+  ensureStarterDance();
+  if (isMajedName(u)) {
+    applyAdminState(true);
+  } else {
+    isAdmin = false;
+    infinitePoints = false;
+    syncAdminUI();
+  }
+  refreshProfileUI();
+  switchModal("login-modal", "lobby-modal");
+};
+
+document.getElementById("btn-logout").onclick = () => {
+  currentUser = null;
+  if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+  switchModal("lobby-modal", "login-modal");
+};
+
+
+let onlineLeaderboardEntries = {};
+
+function openLeaderboard() {
+  renderLeaderboard();
+  switchModal("lobby-modal", "leaderboard-modal");
+}
+
+function renderLeaderboard() {
+  const listEl = document.getElementById("leaderboard-list");
+  if (!listEl) return;
+  const merged = {};
+
+  for (const u in accounts) {
+    const prof = accounts[u].profile;
+    if (prof) {
+      merged[prof.username] = {
+        name: prof.username,
+        points: Number(prof.points || 0)
+      };
+    }
+  }
+
+  for (const id in onlineLeaderboardEntries) {
+    const e = onlineLeaderboardEntries[id];
+    if (e && e.name) {
+      const prev = merged[e.name] ? merged[e.name].points : 0;
+      merged[e.name] = {
+        name: e.name,
+        points: Math.max(prev, Number(e.points || 0))
+      };
+    }
+  }
+
+  if (currentUser) {
+    const myPts = infinitePoints ? 999999999 : Number(currentUser.points || 0);
+    merged[currentUser.username] = {
+      name: currentUser.username,
+      points: myPts
+    };
+  }
+
+  const sorted = Object.values(merged).sort((a, b) => b.points - a.points);
+  listEl.innerHTML = "";
+  if (sorted.length === 0) {
+    listEl.innerHTML = `<div style="padding:12px;text-align:center;color:#94a3b8;font-size:13px;">لا توجد بيانات بعد</div>`;
+    return;
+  }
+
+  sorted.forEach((entry, idx) => {
+    const medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : `#${idx + 1}`));
+    const ptsText = entry.points >= 999999999 ? "♾️" : `${entry.points} ⭐`;
+    const row = document.createElement("div");
+    row.className = "w-row";
+    row.innerHTML = `<span><b>${medal} ${entry.name}</b></span><span style="color:#facc15;font-weight:900;">${ptsText}</span>`;
+    listEl.appendChild(row);
+  });
+}
+
+document.getElementById("btn-open-lb").onclick = openLeaderboard;
+document.getElementById("btn-close-lb").onclick = () => switchModal("leaderboard-modal", "lobby-modal");
+
+// المتجر
+let currentShopCat = "hats";
+
+let shopScene = null, shopCamera = null, shopRenderer = null, shopAvatarGroup = null;
+let shopRotY = 0.35, shopDragActive = false, shopLastX = 0;
+
+function initShopAvatarPreview() {
+  const canvas = document.getElementById("shop-avatar-canvas");
+  if (!canvas || typeof THREE === "undefined") return;
+  if (!shopScene) {
+    shopScene = new THREE.Scene();
+    shopCamera = new THREE.PerspectiveCamera(45, canvas.clientWidth / Math.max(1, canvas.clientHeight), 0.1, 50);
+    shopCamera.position.set(0, 1.35, 3.6);
+    shopCamera.lookAt(0, 1.15, 0);
+
+    shopRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    shopRenderer.setSize(canvas.clientWidth || 260, canvas.clientHeight || 340);
+    shopRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.3);
+    shopScene.add(hemi);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    keyLight.position.set(2.5, 4, 3.5);
+    shopScene.add(keyLight);
+
+    const floorDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.05, 0.12, 32),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35 })
+    );
+    floorDisc.position.y = -0.06;
+    shopScene.add(floorDisc);
+
+    canvas.addEventListener("pointerdown", e => {
+      shopDragActive = true;
+      shopLastX = e.clientX;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!shopDragActive) return;
+      shopRotY += (e.clientX - shopLastX) * 0.012;
+      shopLastX = e.clientX;
+    });
+    window.addEventListener("pointerup", () => {
+      shopDragActive = false;
+    });
+
+    function renderShopLoop() {
+      requestAnimationFrame(renderShopLoop);
+      if (!shopRenderer || !shopScene || !shopCamera) return;
+      if (document.getElementById("shop-modal").classList.contains("hidden")) return;
+      if (!shopDragActive) shopRotY += 0.008;
+      if (shopAvatarGroup) {
+        animateCharacterSparkles(shopAvatarGroup, performance.now() * 0.001);
+        const eqDance = currentUser && currentUser.equipped ? currentUser.equipped.dances : null;
+        if (eqDance && eqDance !== "dn_none") {
+          const t = performance.now() * 0.006;
+          shopAvatarGroup.position.y = Math.abs(Math.sin(t)) * 0.16;
+          shopAvatarGroup.rotation.z = Math.sin(t) * 0.07;
+          shopAvatarGroup.rotation.y = shopRotY + (eqDance === "dn_spin_hype" ? Math.sin(t * 0.6) * 0.7 : 0);
+        } else {
+          shopAvatarGroup.position.y = 0;
+          shopAvatarGroup.rotation.z = 0;
+          shopAvatarGroup.rotation.y = shopRotY;
+        }
+      }
+      shopRenderer.render(shopScene, shopCamera);
+    }
+    renderShopLoop();
+  }
+  rebuildShopAvatarMesh();
+}
+
+function animateCharacterSparkles(rootObj, timeSec) {
+  if (!rootObj) return;
+  rootObj.traverse(child => {
+    if (child.userData && child.userData.sparkleRot) {
+      child.rotation.y = timeSec * 2.6;
+      child.rotation.x = Math.sin(timeSec * 2.2) * 0.35;
+      const pulse = 1 + Math.sin(timeSec * 5.0) * 0.14;
+      child.scale.set(pulse, pulse, pulse);
+    } else if (child.userData && child.userData.orbitSpin) {
+      child.rotation.z = timeSec * 1.8;
+    }
+  });
+}
+
+function rebuildShopAvatarMesh() {
+  if (!shopScene || !currentUser) return;
+  if (shopAvatarGroup) shopScene.remove(shopAvatarGroup);
+  const sk = SHOP_CATALOG.skins.find(s => s.id === currentUser.equipped.skins);
+  const col = sk ? sk.color : 0x0284c7;
+  shopAvatarGroup = createHumanMesh(col, getEquippedMulti());
+  shopAvatarGroup.rotation.y = shopRotY;
+  shopScene.add(shopAvatarGroup);
+}
+
+document.getElementById("btn-open-shop").onclick = () => {
+  renderShop();
+  switchModal("lobby-modal", "shop-modal");
+  syncAdminUI();
+  setTimeout(initShopAvatarPreview, 30);
+};
+document.getElementById("btn-close-shop").onclick = () => {
+  applySkinToPlayerAndHands();
+  switchModal("shop-modal", "lobby-modal");
+  syncAdminUI();
+};
+
+function setShopCat(cat, btnEl) {
+  currentShopCat = cat;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderShop();
+}
+
+function renderShop() {
+  if (!currentUser) return;
+  refreshProfileUI();
+  const admTab = document.getElementById("tab-admin-only");
+  if (admTab) {
+    if (isAdmin) admTab.classList.remove("hidden");
+    else {
+      admTab.classList.add("hidden");
+      if (currentShopCat === "admin_items") {
+        currentShopCat = "hats";
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        const firstBtn = document.querySelector('.tab-btn[data-cat="hats"]');
+        if (firstBtn) firstBtn.classList.add("active");
+      }
+    }
+  }
+  const box = document.getElementById("shop-items-container");
+  box.innerHTML = "";
+  const list = SHOP_CATALOG[currentShopCat] || [];
+
+  list.forEach(item => {
+    const owned = currentUser.owned.includes(item.id);
+    const equipped = isItemActiveMulti(item.id) || currentUser.equipped[currentShopCat] === item.id;
+    const isNoneItem = String(item.id).endsWith("_none");
+    const card = document.createElement("div");
+    card.className = "shop-item" + (equipped && !isNoneItem ? " equipped" : "");
+
+    let actionBtnHtml = "";
+    if (item.adminOnly && !isAdmin) {
+      actionBtnHtml = `<button class="shop-btn equipped-btn" style="color:#f87171;">🔒 للأدمن فقط</button>`;
+    } else if (isNoneItem) {
+      actionBtnHtml = `<button class="shop-btn equipped-btn" onclick="clearCategoryMulti('${currentShopCat}','${item.id}')">إزالة ${currentShopCat}</button>`;
+    } else if (equipped) {
+      actionBtnHtml = `<button class="shop-btn equipped-btn" onclick="toggleEquipMulti('${currentShopCat}','${item.id}')">✅ مرتديه (إزالة)</button>`;
+    } else if (owned || item.price === 0) {
+      const label = item.adminOnly ? "إضافة غرض الأدمن" : (item.price === 0 && !owned ? "إضافة (مجاني)" : "إضافة للبس");
+      actionBtnHtml = `<button class="shop-btn equip" onclick="toggleEquipMulti('${currentShopCat}','${item.id}')">${label}</button>`;
+    } else {
+      actionBtnHtml = `<button class="shop-btn" onclick="buyShopItem('${currentShopCat}','${item.id}',${item.price})">شراء وارتداء (${item.price} ⭐)</button>`;
+    }
+
+    card.innerHTML = `
+      <div>
+        <div class="shop-title">${item.name}</div>
+        <div class="shop-sub">${item.desc}</div>
+      </div>
+      ${actionBtnHtml}
+    `;
+    box.appendChild(card);
+  });
+}
+
+function toggleEquipMulti(cat, id) {
+  if (!currentUser.owned.includes(id)) currentUser.owned.push(id);
+  const multi = getEquippedMulti();
+  const idx = multi.indexOf(id);
+  if (idx >= 0) {
+    multi.splice(idx, 1);
+    showToast("➖ تمت إزالة الغرض");
+  } else {
+    multi.push(id);
+    currentUser.equipped[cat] = id;
+    showToast("➕ تمت إضافة الغرض مع ملبوساتك!");
+  }
+  currentUser.equippedMulti = multi;
+  saveAccounts();
+  renderShop();
+  rebuildShopAvatarMesh();
+}
+
+function clearCategoryMulti(cat, noneId) {
+  const catIds = (SHOP_CATALOG[cat] || []).map(x => x.id);
+  currentUser.equippedMulti = getEquippedMulti().filter(id => !catIds.includes(id));
+  currentUser.equipped[cat] = noneId;
+  saveAccounts();
+  renderShop();
+  rebuildShopAvatarMesh();
+  showToast("🧹 تم إزالة أغراض القسم");
+}
+
+function buyShopItem(cat, id, price) {
+  if (!infinitePoints && currentUser.points < price) {
+    showToast("❌ نقاطك غير كافية! افزع وفز بجولات");
+    return;
+  }
+  if (!infinitePoints) {
+    currentUser.points -= price;
+  } else {
+    currentUser.points = 999999999;
+  }
+  if (!currentUser.owned.includes(id)) currentUser.owned.push(id);
+  currentUser.equipped[cat] = id;
+  const multi = getEquippedMulti();
+  if (!multi.includes(id)) multi.push(id);
+  currentUser.equippedMulti = multi;
+  saveAccounts();
+  renderShop();
+  rebuildShopAvatarMesh();
+  showToast("🛍️ تم الشراء والارتداء مع ملبوساتك!");
+}
+
+function equipShopItem(cat, id) {
+  toggleEquipMulti(cat, id);
+}
+
+
+let activeDanceId = null;
+let danceTimeRemaining = 0;
+let dancePhase = 0;
+
+function renderDanceQuickBar() {
+  const bar = document.getElementById("dance-quick-bar");
+  if (!bar || !currentUser) return;
+  ensureStarterDance();
+  const ownedDances = (SHOP_CATALOG.dances || []).filter(d => currentUser.owned.includes(d.id));
+  bar.innerHTML = "";
+  ownedDances.forEach(d => {
+    const btn = document.createElement("button");
+    btn.className = "dance-chip" + (activeDanceId === d.id ? " active-dance" : "");
+    btn.textContent = d.name;
+    btn.onclick = () => triggerDance(d.id);
+    bar.appendChild(btn);
+  });
+}
+
+function triggerDance(danceId) {
+  if (!currentUser) return;
+  ensureStarterDance();
+  if (!currentUser.owned.includes(danceId)) {
+    showToast("🛍️ اشترِ هذه الرقصة من الشوب أولاً!");
+    return;
+  }
+  currentUser.equipped.dances = danceId;
+  saveAccounts();
+  activeDanceId = danceId;
+  danceTimeRemaining = 3.2;
+  renderDanceQuickBar();
+  const dObj = (SHOP_CATALOG.dances || []).find(x => x.id === danceId);
+  showToast((dObj ? dObj.name : "💃 رقصة") + " شغالة!");
+}
+
+document.getElementById("dance-trigger").onclick = () => {
+  ensureStarterDance();
+  renderDanceQuickBar();
+  document.getElementById("dance-quick-bar").classList.toggle("hidden");
+};
+
+// حالة اللعبة والغرفة والانتظار
+let scene, camera, renderer, ws;
+let myId = "p_" + Math.random().toString(36).slice(2, 8);
+let roomCode = "G-1", hostId = null, isHost = false, isAdmin = false, roundNum = 1;
+let inMatch = false, matchAwarded = false;
+let currentEvent = "normal", eventTimer = ROUND_INTERVAL;
+let tiles = [], remotePlayers = {}, bots = [], roomMembers = {};
+let shockWaveMesh = null, shockRadius = 0, meteorTimer = 0;
+
+const player = {
+  pos: new THREE.Vector3(0, 3, 0),
+  vel: new THREE.Vector3(0, 0, 0),
+  yaw: 0, pitch: 0,
+  onGround: false, alive: true,
+  dashCd: 0, slowDebuff: 0,
+  godMode: false, flyMode: false, superStats: false, immune: false,
+  hands: []
+};
+
+const keys = {};
+let joyVec = { x: 0, y: 0 };
+let lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add("hidden"), 2300);
+}
+
+function enterWaitingRoom(code) {
+  roomCode = code.trim() || "G-1";
+  inMatch = false;
+  matchAwarded = false;
+  roomMembers = {};
+  roomMembers[myId] = { id: myId, name: currentUser.username, ready: true, lastSeen: Date.now() };
+  hostId = myId;
+  isHost = true;
+
+  document.getElementById("wait-room-code").textContent = roomCode;
+  switchModal("lobby-modal", "waiting-modal");
+  connectWS();
+  renderWaitingList();
+}
+
+document.getElementById("btn-custom-room").onclick = () => {
+  const code = document.getElementById("custom-room-input").value.trim();
+  if (!code) { showToast("اكتب رمز الغرفة أولاً"); return; }
+  enterWaitingRoom(code);
+};
+
+document.getElementById("btn-leave-waiting").onclick = () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    sendWS({ type: "leave_room", id: myId });
+    ws.close();
+  }
+  switchModal("waiting-modal", "lobby-modal");
+};
+
+function recomputeHost() {
+  const ids = Object.keys(roomMembers).sort();
+  hostId = ids.length > 0 ? ids[0] : myId;
+  isHost = (hostId === myId);
+  const startBtn = document.getElementById("btn-host-start");
+  const waitMsg = document.getElementById("client-wait-msg");
+  if (isHost) {
+    startBtn.classList.remove("hidden");
+    waitMsg.classList.add("hidden");
+  } else {
+    startBtn.classList.add("hidden");
+    waitMsg.classList.remove("hidden");
+  }
+}
+
+function renderWaitingList() {
+  const now = Date.now();
+  for (const id in roomMembers) {
+    if (id !== myId && now - roomMembers[id].lastSeen > 7000) {
+      delete roomMembers[id];
+    }
+  }
+  recomputeHost();
+  const listEl = document.getElementById("waiting-players-list");
+  listEl.innerHTML = "";
+  const membersArr = Object.values(roomMembers);
+  membersArr.forEach(m => {
+    const div = document.createElement("div");
+    div.className = "w-row";
+    const tag = (m.id === hostId) ? "👑 الهوست" : "لاعب";
+    div.innerHTML = `<span>${m.name}</span><span style="color:#38bdf8;font-weight:800;">${tag}</span>`;
+    listEl.appendChild(div);
+  });
+
+  const realCount = membersArr.length;
+  document.getElementById("wait-rule-text").textContent = realCount <= 1
+    ? "أنت لحالك حاليًا: لما تبدأ الجولة بينزل معك 4 روبوتات."
+    : `معك ${realCount - 1} لاعب حقيقي: ستبدأ الجولة بدون أي روبوتات.`;
+}
+
+document.getElementById("btn-host-start").onclick = () => {
+  if (!isHost) return;
+  sendWS({ type: "start_match", round: roundNum });
+  startActualMatch();
+};
+
+function startActualMatch() {
+  inMatch = true;
+  matchAwarded = false;
+  document.getElementById("waiting-modal").classList.add("hidden");
+  document.getElementById("gameover-modal").classList.add("hidden");
+  document.getElementById("win-modal").classList.add("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  document.getElementById("controls-mobile").classList.remove("hidden");
+  document.getElementById("hud-room").textContent = roomCode;
+  syncAdminUI();
+
+  if (!scene) {
+    initThree();
+    setupControls();
+    animate(performance.now());
+  }
+
+  buildArena();
+  resetPlayer();
+
+  // إزالة البوتات القديمة وتحديد: 4 روبوتات فقط إذا اللاعب لحاله، و0 روبوتات إذا معه لاعبون حقيقيون
+  bots.forEach(b => scene.remove(b.mesh));
+  bots = [];
+  const otherRealPlayers = Object.keys(remotePlayers).length;
+  if (otherRealPlayers === 0) {
+    spawnBots(4);
+  }
+
+  ensureStarterDance();
+  applyEvent("normal");
+  eventTimer = ROUND_INTERVAL;
+  refreshProfileUI();
+  applySkinToPlayerAndHands();
+  activeDanceId = null;
+  danceTimeRemaining = 0;
+  renderDanceQuickBar();
+}
+
+function getEquippedSkinColor() {
+  if (!currentUser) return 0x0284c7;
+  const sk = SHOP_CATALOG.skins.find(s => s.id === currentUser.equipped.skins);
+  return sk ? sk.color : 0x0284c7;
+}
+
+function getEquippedBodyColor() {
+  if (!currentUser) return 0xf1c27d;
+  const bc = SHOP_CATALOG.body_colors.find(c => c.id === currentUser.equipped.body_colors);
+  return bc ? bc.color : 0xf1c27d;
+}
+
+function applySkinToPlayerAndHands() {
+  const bodyCol = getEquippedBodyColor();
+  if (player.hands && player.hands.length) {
+    player.hands.forEach(h => h.material.color.setHex(bodyCol));
+  }
+}
+
+function attachCosmeticsToCharacter(group, eq) {
+  const list = Array.isArray(eq) ? eq : (currentUser && Array.isArray(currentUser.equippedMulti) ? currentUser.equippedMulti : (eq ? Object.values(eq) : []));
+  if (!list || !list.length) return;
+  let hatStackY = 2.08;
+
+  // ملاحظة في إحداثيات المجسم في Three.js:
+  // الرأس مركزه عند y = 1.84 وارتفاعه 0.46 (من 1.61 إلى 2.07)، والوجه أمامي باتجاه +z (السطح الأمامي عند z = +0.22).
+  // العيون موجودة على y = 1.86، لذلك نضع النظارات بالضبط عند y = 1.86 و z = 0.235 لتكون فوق العيون مباشرة وليس تحتها.
+
+  list.forEach(itemId => {
+    if (!itemId || String(itemId).endsWith("_none")) return;
+
+    const bc = SHOP_CATALOG.body_colors.find(c => c.id === itemId);
+    if (bc && group.userData.skinMat) {
+      group.userData.skinMat.color.setHex(bc.color);
+    }
+
+    const sk = SHOP_CATALOG.skins.find(s => s.id === itemId);
+    if (sk && sk.color && group.userData.bodyMat) {
+      group.userData.bodyMat.color.setHex(sk.color);
+    }
+
+    // التيجان الواقعية (قاعدة ذهبية + أبراج/أسنان تاج + أحجار ألماس لامعة)
+    if (itemId === "hat_crown" || itemId === "hat_royal_star" || itemId === "hat_halo_crown" || itemId === "adm_crown_god") {
+      const crownGroup = new THREE.Group();
+      const scaleF = itemId === "adm_crown_god" ? 1.25 : 1.0;
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: itemId === "hat_halo_crown" ? 0xfef08a : 0xfbbf24,
+        metalness: 0.85,
+        roughness: 0.2,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.25
+      });
+      const gemMat = new THREE.MeshStandardMaterial({
+        color: 0x67e8f9,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.7,
+        roughness: 0.1,
+        metalness: 0.3
+      });
+      const rubyMat = new THREE.MeshStandardMaterial({
+        color: 0xf43f5e,
+        emissive: 0xe11d48,
+        emissiveIntensity: 0.55,
+        roughness: 0.15
+      });
+
+      // طوق التاج الأساسي على قمة الرأس
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * scaleF, 0.23 * scaleF, 0.11 * scaleF, 20), goldMat);
+      baseRing.position.set(0, 0.05 * scaleF, 0);
+      crownGroup.add(baseRing);
+
+      // 6 أبراج/رؤوس للتاج حول المحيط
+      const spikesCount = 6;
+      for (let i = 0; i < spikesCount; i++) {
+        const ang = (i / spikesCount) * Math.PI * 2;
+        const rx = Math.cos(ang) * 0.22 * scaleF;
+        const rz = Math.sin(ang) * 0.22 * scaleF;
+
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055 * scaleF, 0.16 * scaleF, 6), goldMat);
+        spike.position.set(rx, 0.17 * scaleF, rz);
+        crownGroup.add(spike);
+
+        // حجر ألماس على رأس كل سن من التاج
+        const tipGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036 * scaleF, 0), gemMat);
+        tipGem.userData.sparkleRot = true;
+        tipGem.position.set(rx, 0.265 * scaleF, rz);
+        crownGroup.add(tipGem);
+      }
+
+      // 4 أحجار ألماس كبيرة موزعة حول قاعدة التاج الأمامية والجانبية
+      const gemAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+      gemAngles.forEach((ang, idx) => {
+        const gx = Math.sin(ang) * 0.245 * scaleF;
+        const gz = Math.cos(ang) * 0.245 * scaleF;
+        const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.048 * scaleF, 0), idx % 2 === 0 ? gemMat : rubyMat);
+        diamond.userData.sparkleRot = true;
+        diamond.scale.set(1, 1.25, 0.65);
+        diamond.position.set(gx, 0.055 * scaleF, gz);
+        crownGroup.add(diamond);
+      });
+
+      crownGroup.position.set(0, hatStackY - 0.02, 0);
+      group.add(crownGroup);
+      hatStackY += 0.24 * scaleF;
+      return;
+    }
+
+    // بقية القبعات والخوذ بتفاصيل واقعية أكثر
+    if (itemId.startsWith("hat_")) {
+      let hatCol = 0x3b82f6;
+      if (itemId === "hat_beanie") hatCol = 0xef4444;
+      else if (itemId === "hat_neon") hatCol = 0x22d3ee;
+      else if (itemId === "hat_horns") hatCol = 0xe11d48;
+      else if (itemId === "hat_samurai") hatCol = 0x991b1b;
+      else if (itemId === "hat_tophat") hatCol = 0x111827;
+      else if (itemId === "hat_astronaut") hatCol = 0xf8fafc;
+      else if (itemId === "hat_viking") hatCol = 0x92400e;
+      else if (itemId === "hat_sun_visor") hatCol = 0xfbbf24;
+      else if (itemId === "hat_ninja_hood") hatCol = 0x1e293b;
+      else if (itemId === "hat_wizard") hatCol = 0x4c1d95;
+      else if (itemId === "hat_pirate") hatCol = 0x1f2937;
+      else if (itemId === "hat_cyber_helm") hatCol = 0x0f172a;
+      else if (itemId === "hat_dj_ears") hatCol = 0x22d3ee;
+
+      const hatGroup = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: hatCol, roughness: 0.4, metalness: 0.15 });
+
+      if (itemId === "hat_cap" || itemId === "hat_sun_visor") {
+        if (itemId === "hat_cap") {
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+          dome.position.set(0, 0.0, 0);
+          hatGroup.add(dome);
+        }
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.24), mat);
+        brim.position.set(0, 0.02, 0.24);
+        hatGroup.add(brim);
+        hatGroup.position.set(0, hatStackY - 0.03, 0);
+      } else if (itemId === "hat_tophat") {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 20), mat);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.26, 20), mat);
+        cyl.position.set(0, 0.14, 0);
+        hatGroup.add(brim, cyl);
+        hatGroup.position.set(0, hatStackY - 0.02, 0);
+        hatStackY += 0.16;
+      } else if (itemId === "hat_wizard") {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 20), mat);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.38, 18), mat);
+        cone.position.set(0, 0.19, 0);
+        cone.rotation.x = -0.14;
+        hatGroup.add(brim, cone);
+        hatGroup.position.set(0, hatStackY - 0.02, 0);
+        hatStackY += 0.2;
+      } else if (itemId === "hat_horns" || itemId === "hat_viking") {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.08, 18), mat);
+        const hornMat = new THREE.MeshStandardMaterial({ color: itemId === "hat_viking" ? 0xf8fafc : 0xe11d48, roughness: 0.3 });
+        const hL = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 10), hornMat);
+        hL.position.set(-0.28, 0.12, 0.02);
+        hL.rotation.z = 0.55;
+        const hR = hL.clone();
+        hR.position.x = 0.28;
+        hR.rotation.z = -0.55;
+        hatGroup.add(band, hL, hR);
+        hatGroup.position.set(0, hatStackY - 0.04, 0);
+      } else if (itemId === "hat_dj_ears") {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.03, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        arc.rotation.z = Math.PI;
+        arc.position.set(0, 0.02, 0);
+        const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 14), mat);
+        cupL.rotation.z = Math.PI / 2;
+        cupL.position.set(-0.26, -0.14, 0);
+        const cupR = cupL.clone();
+        cupR.position.x = 0.26;
+        hatGroup.add(arc, cupL, cupR);
+        hatGroup.position.set(0, hatStackY, 0);
+      } else {
+        const helm = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), mat);
+        helm.position.set(0, 0.02, 0);
+        hatGroup.add(helm);
+        hatGroup.position.set(0, hatStackY - 0.04, 0);
+      }
+
+      group.add(hatGroup);
+      hatStackY += 0.14;
+    }
+
+    // النظارات على مستوى العيون مباشرة (y = 1.86، z = 0.235)
+    if (itemId.startsWith("gl_")) {
+      let lensCol = 0x0f172a;
+      let frameCol = 0x1e293b;
+      if (itemId === "gl_cyber") { lensCol = 0x06b6d4; frameCol = 0x0891b2; }
+      else if (itemId === "gl_gold") { lensCol = 0xfef08a; frameCol = 0xfbbf24; }
+      else if (itemId === "gl_red") { lensCol = 0xf43f5e; frameCol = 0x9f1239; }
+      else if (itemId === "gl_emerald") { lensCol = 0x34d399; frameCol = 0x059669; }
+      else if (itemId === "gl_violet") { lensCol = 0xc084fc; frameCol = 0x7e22ce; }
+      else if (itemId === "gl_shutter") { lensCol = 0x38bdf8; frameCol = 0x0284c7; }
+      else if (itemId === "gl_pilot") { lensCol = 0x0284c7; frameCol = 0xd97706; }
+      else if (itemId === "gl_pixel") { lensCol = 0x4ade80; frameCol = 0x166534; }
+      else if (itemId === "gl_neon_pink") { lensCol = 0xf472b6; frameCol = 0xdb2777; }
+      else if (itemId === "gl_visor_x") { lensCol = 0x38bdf8; frameCol = 0xef4444; }
+      else if (itemId === "gl_monocle") { lensCol = 0xe0f2fe; frameCol = 0xfacc15; }
+      else if (itemId === "gl_vr_pro") { lensCol = 0x22d3ee; frameCol = 0x0f172a; }
+
+      const glGroup = new THREE.Group();
+      const lensMat = new THREE.MeshBasicMaterial({ color: lensCol });
+      const frameMat = new THREE.MeshStandardMaterial({ color: frameCol, metalness: 0.5, roughness: 0.25 });
+
+      if (itemId === "gl_monocle") {
+        // عدسة مفردة على العين اليمنى عند y = 1.86
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.015, 8, 18), frameMat);
+        ring.position.set(0.11, 1.86, 0.235);
+        const glass = new THREE.Mesh(new THREE.CircleGeometry(0.068, 16), lensMat);
+        glass.position.set(0.11, 1.86, 0.232);
+        glGroup.add(ring, glass);
+      } else {
+        // عدسة يسار وعدسة يمين على العيون مباشرة (y = 1.86) + جسر علوي وأذرع جانبية
+        const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.095, 0.025), lensMat);
+        lensL.position.set(-0.11, 1.86, 0.235);
+        const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.095, 0.025), lensMat);
+        lensR.position.set(0.11, 1.86, 0.235);
+
+        const topRimL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.035), frameMat);
+        topRimL.position.set(-0.11, 1.912, 0.236);
+        const topRimR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.035), frameMat);
+        topRimR.position.set(0.11, 1.912, 0.236);
+
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.03), frameMat);
+        bridge.position.set(0, 1.885, 0.236);
+
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.03, 0.44), frameMat);
+        armL.position.set(-0.21, 1.875, 0.02);
+        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.03, 0.44), frameMat);
+        armR.position.set(0.21, 1.875, 0.02);
+
+        glGroup.add(lensL, lensR, topRimL, topRimR, bridge, armL, armR);
+      }
+      group.add(glGroup);
+    }
+
+    if (itemId === "ex_halo") {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      halo.userData.orbitSpin = true;
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, hatStackY + 0.14, 0);
+      group.add(halo);
+    } else if (itemId === "ex_jet") {
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.06), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      wingL.position.set(-0.35, 1.25, -0.22);
+      const wingR = wingL.clone();
+      wingR.position.x = 0.35;
+      group.add(wingL, wingR);
+    } else if (itemId === "ex_pack") {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.2), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      bag.position.set(0, 1.08, -0.26);
+      group.add(bag);
+    } else if (itemId === "ex_dragon_wings") {
+      const dwL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.08), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45 }));
+      dwL.position.set(-0.68, 1.38, -0.28);
+      dwL.rotation.z = 0.28;
+      const dwR = dwL.clone();
+      dwR.position.x = 0.68;
+      dwR.rotation.z = -0.28;
+      group.add(dwL, dwR);
+    } else if (itemId === "ex_galaxy_orb") {
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 10, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      ring1.userData.orbitSpin = true;
+      ring1.rotation.x = Math.PI / 2.4;
+      ring1.position.set(0, 2.38, 0);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.03, 10, 28), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
+      ring2.userData.orbitSpin = true;
+      ring2.rotation.x = Math.PI / 3;
+      ring2.position.set(0, 2.38, 0);
+      group.add(ring1, ring2);
+    } else if (itemId === "ex_cape_red" || itemId === "ex_cape_gold") {
+      const capeCol = itemId === "ex_cape_gold" ? 0xfacc15 : 0xdc2626;
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.85, 0.05), new THREE.MeshStandardMaterial({ color: capeCol }));
+      cape.position.set(0, 1.02, -0.22);
+      cape.rotation.x = 0.14;
+      group.add(cape);
+    } else if (itemId === "ex_shield_ring") {
+      const sh = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 10, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      sh.userData.orbitSpin = true;
+      sh.rotation.x = Math.PI / 2;
+      sh.position.set(0, 1.05, 0);
+      group.add(sh);
+    } else if (itemId === "ex_katana_back") {
+      const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 0.04), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      sw1.position.set(-0.14, 1.25, -0.24);
+      sw1.rotation.z = -0.35;
+      const sw2 = sw1.clone();
+      sw2.position.x = 0.14;
+      sw2.rotation.z = 0.35;
+      group.add(sw1, sw2);
+    } else if (itemId === "ex_spark_crown") {
+      const sp = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      sp.rotation.x = Math.PI / 2;
+      sp.position.set(0, 1.65, 0);
+      group.add(sp);
+    } else if (itemId === "ex_fire_ring") {
+      const fr = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 10, 28), new THREE.MeshBasicMaterial({ color: 0xff5722 }));
+      fr.rotation.x = Math.PI / 2;
+      fr.position.set(0, 0.92, 0);
+      group.add(fr);
+    } else if (itemId === "ex_ice_crystal") {
+      const ic = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.035, 10, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      ic.rotation.x = Math.PI / 2.2;
+      ic.position.set(0, 1.35, 0);
+      group.add(ic);
+    } else if (itemId === "ex_star_trail") {
+      const st = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      st.userData.orbitSpin = true;
+      st.rotation.x = Math.PI / 3;
+      st.position.set(0, 2.25, 0);
+      group.add(st);
+    } else if (itemId === "ex_thunder_axe") {
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.15, 0.07), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      shaft.position.set(0, 1.25, -0.26);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      blade.position.set(0, 1.62, -0.26);
+      group.add(shaft, blade);
+    } else if (itemId === "ex_demon_tail") {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.68), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      tail.position.set(0, 0.72, -0.45);
+      tail.rotation.x = -0.35;
+      group.add(tail);
+    }
+
+    if (itemId === "adm_aura_void") {
+      const aura = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 12, 32), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+      aura.userData.orbitSpin = true;
+      aura.rotation.x = Math.PI / 2;
+      aura.position.set(0, 1.25, 0);
+      group.add(aura);
+    } else if (itemId === "adm_visor_omega") {
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.13, 0.06), new THREE.MeshBasicMaterial({ color: 0xff2a55 }));
+      visor.position.set(0, 1.86, 0.245);
+      group.add(visor);
+    } else if (itemId === "adm_wings_celestial") {
+      const cwL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.4, 0.08), new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+      cwL.position.set(-0.82, 1.45, -0.3);
+      cwL.rotation.z = 0.35;
+      const cwR = cwL.clone();
+      cwR.position.x = 0.82;
+      cwR.rotation.z = -0.35;
+      group.add(cwL, cwR);
+    }
+  });
+}
+
+// حالة اللعبة والغرفة والانتظار
+let scene, camera, renderer, ws;
+let myId = "p_" + Math.random().toString(36).slice(2, 8);
+let roomCode = "G-1", hostId = null, isHost = false, isAdmin = false, roundNum = 1;
+let inMatch = false, matchAwarded = false;
+let currentEvent = "normal", eventTimer = ROUND_INTERVAL;
+let tiles = [], remotePlayers = {}, bots = [], roomMembers = {};
+let shockWaveMesh = null, shockRadius = 0, meteorTimer = 0;
+
+const player = {
+  pos: new THREE.Vector3(0, 3, 0),
+  vel: new THREE.Vector3(0, 0, 0),
+  yaw: 0, pitch: 0,
+  onGround: false, alive: true,
+  dashCd: 0, slowDebuff: 0,
+  godMode: false, flyMode: false, superStats: false, immune: false,
+  hands: []
+};
+
+const keys = {};
+let joyVec = { x: 0, y: 0 };
+let lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add("hidden"), 2300);
+}
+
+function enterWaitingRoom(code) {
+  roomCode = code.trim() || "G-1";
+  inMatch = false;
+  matchAwarded = false;
+  roomMembers = {};
+  roomMembers[myId] = { id: myId, name: currentUser.username, ready: true, lastSeen: Date.now() };
+  hostId = myId;
+  isHost = true;
+
+  document.getElementById("wait-room-code").textContent = roomCode;
+  switchModal("lobby-modal", "waiting-modal");
+  connectWS();
+  renderWaitingList();
+}
+
+document.getElementById("btn-custom-room").onclick = () => {
+  const code = document.getElementById("custom-room-input").value.trim();
+  if (!code) { showToast("اكتب رمز الغرفة أولاً"); return; }
+  enterWaitingRoom(code);
+};
+
+document.getElementById("btn-leave-waiting").onclick = () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    sendWS({ type: "leave_room", id: myId });
+    ws.close();
+  }
+  switchModal("waiting-modal", "lobby-modal");
+};
+
+function recomputeHost() {
+  const ids = Object.keys(roomMembers).sort();
+  hostId = ids.length > 0 ? ids[0] : myId;
+  isHost = (hostId === myId);
+  const startBtn = document.getElementById("btn-host-start");
+  const waitMsg = document.getElementById("client-wait-msg");
+  if (isHost) {
+    startBtn.classList.remove("hidden");
+    waitMsg.classList.add("hidden");
+  } else {
+    startBtn.classList.add("hidden");
+    waitMsg.classList.remove("hidden");
+  }
+}
+
+function renderWaitingList() {
+  const now = Date.now();
+  for (const id in roomMembers) {
+    if (id !== myId && now - roomMembers[id].lastSeen > 7000) {
+      delete roomMembers[id];
+    }
+  }
+  recomputeHost();
+  const listEl = document.getElementById("waiting-players-list");
+  listEl.innerHTML = "";
+  const membersArr = Object.values(roomMembers);
+  membersArr.forEach(m => {
+    const div = document.createElement("div");
+    div.className = "w-row";
+    const tag = (m.id === hostId) ? "👑 الهوست" : "لاعب";
+    div.innerHTML = `<span>${m.name}</span><span style="color:#38bdf8;font-weight:800;">${tag}</span>`;
+    listEl.appendChild(div);
+  });
+
+  const realCount = membersArr.length;
+  document.getElementById("wait-rule-text").textContent = realCount <= 1
+    ? "أنت لحالك حاليًا: لما تبدأ الجولة بينزل معك 4 روبوتات."
+    : `معك ${realCount - 1} لاعب حقيقي: ستبدأ الجولة بدون أي روبوتات.`;
+}
+
+document.getElementById("btn-host-start").onclick = () => {
+  if (!isHost) return;
+  sendWS({ type: "start_match", round: roundNum });
+  startActualMatch();
+};
+
+function startActualMatch() {
+  inMatch = true;
+  matchAwarded = false;
+  document.getElementById("waiting-modal").classList.add("hidden");
+  document.getElementById("gameover-modal").classList.add("hidden");
+  document.getElementById("win-modal").classList.add("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  document.getElementById("controls-mobile").classList.remove("hidden");
+  document.getElementById("hud-room").textContent = roomCode;
+  syncAdminUI();
+
+  if (!scene) {
+    initThree();
+    setupControls();
+    animate(performance.now());
+  }
+
+  buildArena();
+  resetPlayer();
+
+  // إزالة البوتات القديمة وتحديد: 4 روبوتات فقط إذا اللاعب لحاله، و0 روبوتات إذا معه لاعبون حقيقيون
+  bots.forEach(b => scene.remove(b.mesh));
+  bots = [];
+  const otherRealPlayers = Object.keys(remotePlayers).length;
+  if (otherRealPlayers === 0) {
+    spawnBots(4);
+  }
+
+  ensureStarterDance();
+  applyEvent("normal");
+  eventTimer = ROUND_INTERVAL;
+  refreshProfileUI();
+  applySkinToPlayerAndHands();
+  activeDanceId = null;
+  danceTimeRemaining = 0;
+  renderDanceQuickBar();
+}
+
+function getEquippedSkinColor() {
+  if (!currentUser) return 0x0284c7;
+  const sk = SHOP_CATALOG.skins.find(s => s.id === currentUser.equipped.skins);
+  return sk ? sk.color : 0x0284c7;
+}
+
+function getEquippedBodyColor() {
+  if (!currentUser) return 0xf1c27d;
+  const bc = SHOP_CATALOG.body_colors.find(c => c.id === currentUser.equipped.body_colors);
+  return bc ? bc.color : 0xf1c27d;
+}
+
+function applySkinToPlayerAndHands() {
+  const bodyCol = getEquippedBodyColor();
+  if (player.hands && player.hands.length) {
+    player.hands.forEach(h => h.material.color.setHex(bodyCol));
+  }
+}
+
+function attachCosmeticsToCharacter(group, eq) {
+  const list = Array.isArray(eq) ? eq : (currentUser && Array.isArray(currentUser.equippedMulti) ? currentUser.equippedMulti : (eq ? Object.values(eq) : []));
+  if (!list || !list.length) return;
+  let hatStackY = 2.05;
+
+  list.forEach(itemId => {
+    if (!itemId || String(itemId).endsWith("_none")) return;
+
+    const bc = SHOP_CATALOG.body_colors.find(c => c.id === itemId);
+    if (bc && group.userData.skinMat) {
+      group.userData.skinMat.color.setHex(bc.color);
+    }
+
+    const sk = SHOP_CATALOG.skins.find(s => s.id === itemId);
+    if (sk && sk.color && group.userData.bodyMat) {
+      group.userData.bodyMat.color.setHex(sk.color);
+    }
+
+    if (itemId.startsWith("hat_")) {
+      let hatCol = 0x3b82f6;
+      if (itemId === "hat_beanie") hatCol = 0xef4444;
+      else if (itemId === "hat_neon") hatCol = 0x22d3ee;
+      else if (itemId === "hat_crown") hatCol = 0xfacc15;
+      else if (itemId === "hat_horns") hatCol = 0xe11d48;
+      else if (itemId === "hat_samurai") hatCol = 0x991b1b;
+      else if (itemId === "hat_tophat") hatCol = 0x111827;
+      else if (itemId === "hat_astronaut") hatCol = 0xf8fafc;
+      else if (itemId === "hat_viking") hatCol = 0x92400e;
+      else if (itemId === "hat_sun_visor") hatCol = 0xfbbf24;
+      else if (itemId === "hat_royal_star") hatCol = 0xfde047;
+      const hat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.2, 0.48), new THREE.MeshStandardMaterial({ color: hatCol }));
+      hat.position.set(0, hatStackY, 0);
+      group.add(hat);
+      hatStackY += 0.16;
+    }
+
+    if (itemId.startsWith("gl_")) {
+      let glCol = 0x0f172a;
+      if (itemId === "gl_cyber") glCol = 0x06b6d4;
+      else if (itemId === "gl_gold") glCol = 0xfbbf24;
+      else if (itemId === "gl_red") glCol = 0xf43f5e;
+      else if (itemId === "gl_emerald") glCol = 0x10b981;
+      else if (itemId === "gl_violet") glCol = 0xa855f7;
+      else if (itemId === "gl_shutter") glCol = 0x38bdf8;
+      else if (itemId === "gl_pilot") glCol = 0x334155;
+      else if (itemId === "gl_pixel") glCol = 0x4ade80;
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.1), new THREE.MeshBasicMaterial({ color: glCol }));
+      gl.position.set(0, 1.78, 0.22);
+      group.add(gl);
+    }
+
+    if (itemId === "ex_halo") {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      halo.userData.orbitSpin = true;
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, hatStackY + 0.14, 0);
+      group.add(halo);
+    } else if (itemId === "ex_jet") {
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.06), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      wingL.position.set(-0.35, 1.25, -0.22);
+      const wingR = wingL.clone();
+      wingR.position.x = 0.35;
+      group.add(wingL, wingR);
+    } else if (itemId === "ex_pack") {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.2), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      bag.position.set(0, 1.08, -0.26);
+      group.add(bag);
+    } else if (itemId === "ex_dragon_wings") {
+      const dwL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.08), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45 }));
+      dwL.position.set(-0.68, 1.38, -0.28);
+      dwL.rotation.z = 0.28;
+      const dwR = dwL.clone();
+      dwR.position.x = 0.68;
+      dwR.rotation.z = -0.28;
+      group.add(dwL, dwR);
+    } else if (itemId === "ex_galaxy_orb") {
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 10, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      ring1.userData.orbitSpin = true;
+      ring1.rotation.x = Math.PI / 2.4;
+      ring1.position.set(0, 2.38, 0);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.03, 10, 28), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
+      ring2.userData.orbitSpin = true;
+      ring2.rotation.x = Math.PI / 3;
+      ring2.position.set(0, 2.38, 0);
+      group.add(ring1, ring2);
+    } else if (itemId === "ex_cape_red" || itemId === "ex_cape_gold") {
+      const capeCol = itemId === "ex_cape_gold" ? 0xfacc15 : 0xdc2626;
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.85, 0.05), new THREE.MeshStandardMaterial({ color: capeCol }));
+      cape.position.set(0, 1.02, -0.22);
+      cape.rotation.x = 0.14;
+      group.add(cape);
+    } else if (itemId === "ex_shield_ring") {
+      const sh = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 10, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      sh.userData.orbitSpin = true;
+      sh.rotation.x = Math.PI / 2;
+      sh.position.set(0, 1.05, 0);
+      group.add(sh);
+    } else if (itemId === "ex_katana_back") {
+      const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 0.04), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      sw1.position.set(-0.14, 1.25, -0.24);
+      sw1.rotation.z = -0.35;
+      const sw2 = sw1.clone();
+      sw2.position.x = 0.14;
+      sw2.rotation.z = 0.35;
+      group.add(sw1, sw2);
+    } else if (itemId === "ex_spark_crown") {
+      const sp = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      sp.rotation.x = Math.PI / 2;
+      sp.position.set(0, 1.65, 0);
+      group.add(sp);
+    } else if (itemId === "ex_fire_ring") {
+      const fr = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 10, 28), new THREE.MeshBasicMaterial({ color: 0xff5722 }));
+      fr.rotation.x = Math.PI / 2;
+      fr.position.set(0, 0.92, 0);
+      group.add(fr);
+    } else if (itemId === "ex_ice_crystal") {
+      const ic = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.035, 10, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      ic.rotation.x = Math.PI / 2.2;
+      ic.position.set(0, 1.35, 0);
+      group.add(ic);
+    } else if (itemId === "ex_star_trail") {
+      const st = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      st.userData.orbitSpin = true;
+      st.rotation.x = Math.PI / 3;
+      st.position.set(0, 2.25, 0);
+      group.add(st);
+    } else if (itemId === "ex_thunder_axe") {
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.15, 0.07), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      shaft.position.set(0, 1.25, -0.26);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      blade.position.set(0, 1.62, -0.26);
+      group.add(shaft, blade);
+    } else if (itemId === "ex_demon_tail") {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.68), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      tail.position.set(0, 0.72, -0.45);
+      tail.rotation.x = -0.35;
+      group.add(tail);
+    }
+
+    if (itemId === "adm_crown_god") {
+      const admCrown = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.34, 0.66), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.6 }));
+      admCrown.position.set(0, hatStackY + 0.12, 0);
+      group.add(admCrown);
+    } else if (itemId === "adm_aura_void") {
+      const aura = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 12, 32), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+      aura.userData.orbitSpin = true;
+      aura.rotation.x = Math.PI / 2;
+      aura.position.set(0, 1.25, 0);
+      group.add(aura);
+    } else if (itemId === "adm_visor_omega") {
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.16), new THREE.MeshBasicMaterial({ color: 0xff2a55 }));
+      visor.position.set(0, 1.78, 0.24);
+      group.add(visor);
+    } else if (itemId === "adm_wings_celestial") {
+      const cwL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.4, 0.08), new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+      cwL.position.set(-0.82, 1.45, -0.3);
+      cwL.rotation.z = 0.35;
+      const cwR = cwL.clone();
+      cwR.position.x = 0.82;
+      cwR.rotation.z = -0.35;
+      group.add(cwL, cwR);
+    }
+  });
+}
+
+function initThree() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x090f1d);
+  scene.fog = new THREE.FogExp2(0x090f1d, 0.02);
+
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+  camera.rotation.order = "YXZ";
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  document.body.appendChild(renderer.domElement);
+
+  const hemi = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.15);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+  dir.position.set(15, 30, 15);
+  scene.add(dir);
+
+  const handGeo = new THREE.BoxGeometry(0.14, 0.14, 0.45);
+  const handMat = new THREE.MeshStandardMaterial({ color: getEquippedBodyColor() });
+  const leftHand = new THREE.Mesh(handGeo, handMat);
+  leftHand.position.set(-0.32, -0.28, -0.45);
+  const rightHand = new THREE.Mesh(handGeo, handMat);
+  rightHand.position.set(0.32, -0.28, -0.45);
+  camera.add(leftHand, rightHand);
+  player.hands = [leftHand, rightHand];
+  scene.add(camera);
+
+  const ringGeo = new THREE.RingGeometry(0.8, 1.25, 32);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide });
+  shockWaveMesh = new THREE.Mesh(ringGeo, ringMat);
+  shockWaveMesh.rotation.x = -Math.PI / 2;
+  shockWaveMesh.position.y = 0.26;
+  shockWaveMesh.visible = false;
+  scene.add(shockWaveMesh);
+}
+
+function buildArena() {
+  tiles.forEach(t => scene.remove(t.mesh));
+  tiles = [];
+  const grid = 9, size = 2.6;
+  const offset = ((grid - 1) * size) / 2;
+
+  for (let x = 0; x < grid; x++) {
+    for (let z = 0; z < grid; z++) {
+      const geo = new THREE.BoxGeometry(size - 0.12, 0.5, size - 0.12);
+      const isAlt = (x + z) % 2 === 0;
+      const baseColor = isAlt ? 0x1e293b : 0x334155;
+      const mat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.4 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x * size - offset, 0, z * size - offset);
+      scene.add(mesh);
+      const isEdge = (x === 0 || x === grid - 1 || z === 0 || z === grid - 1);
+      tiles.push({
+        mesh, baseColor, isEdge,
+        x: mesh.position.x, z: mesh.position.z,
+        half: size / 2, state: "solid", timer: 0
+      });
+    }
+  }
+}
+
+function createHumanMesh(colorHex, equipped) {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.08 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.55, metalness: 0.04 });
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const detailMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+
+  // الجذع والرقبة والصدر والملامح الواقعية
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.88, 0.36), bodyMat);
+  torso.position.y = 1.08;
+  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.39), detailMat);
+  chestPlate.position.set(0, 1.28, 0.01);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.38), jointMat);
+  belt.position.set(0, 0.68, 0);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.16, 14), skinMat);
+  neck.position.set(0, 1.56, 0);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.46, 0.44), skinMat);
+  head.position.set(0, 1.84, 0);
+  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.14, 0.47), detailMat);
+  hairTop.position.set(0, 2.05, -0.01);
+  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.1), detailMat);
+  hairBack.position.set(0, 1.88, -0.21);
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.03), detailMat);
+  eyeL.position.set(-0.11, 1.86, 0.22);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.03), detailMat);
+  eyeR.position.set(0.11, 1.86, 0.22);
+
+  // الأذرع واليدين
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.24), bodyMat);
+  armL.position.set(-0.48, 1.12, 0);
+  const handL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.2), skinMat);
+  handL.position.set(-0.48, 0.7, 0);
+
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.24), bodyMat);
+  armR.position.set(0.48, 1.12, 0);
+  const handR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.2), skinMat);
+  handR.position.set(0.48, 0.7, 0);
+
+  // الأرجل والأحذية
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.56, 0.27), bodyMat);
+  legL.position.set(-0.18, 0.34, 0);
+  const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.14, 0.34), detailMat);
+  shoeL.position.set(-0.18, 0.07, 0.03);
+
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.56, 0.27), bodyMat);
+  legR.position.set(0.18, 0.34, 0);
+  const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.14, 0.34), detailMat);
+  shoeR.position.set(0.18, 0.07, 0.03);
+
+  group.userData.skinMat = skinMat;
+  group.userData.bodyMat = bodyMat;
+  group.add(torso, chestPlate, belt, neck, head, hairTop, hairBack, eyeL, eyeR, armL, handL, armR, handR, legL, shoeL, legR, shoeR);
+  attachCosmeticsToCharacter(group, equipped);
+  return group;
+}
+
+function spawnBots(count) {
+  for (let i = 0; i < count; i++) {
+    const colors = [0xef4444, 0x22c55e, 0xeab308, 0xa855f7];
+    const mesh = createHumanMesh(colors[i % colors.length], { hats: i % 2 === 0 ? "hat_cap" : "hat_none", glasses: i === 1 ? "gl_sun" : "gl_none" });
+    mesh.position.set((Math.random() - 0.5) * 14, 0.25, (Math.random() - 0.5) * 14);
+    scene.add(mesh);
+    bots.push({
+      mesh,
+      dirAngle: Math.random() * Math.PI * 2,
+      changeTimer: 1 + Math.random() * 2,
+      alive: true
+    });
+  }
+}
+
+function applyEvent(evKey) {
+  currentEvent = evKey;
+  const info = EVENTS[evKey] || EVENTS.normal;
+  const titleEl = document.getElementById("event-title");
+  titleEl.textContent = info.name;
+  titleEl.style.color = info.color;
+  document.getElementById("fx-overlay").style.boxShadow = info.fx;
+
+  if (scene && scene.fog) {
+    scene.fog.density = (evKey === "lowvis" && !player.immune) ? 0.11 : 0.02;
+  }
+
+  tiles.forEach(t => {
+    if (t.state === "solid") {
+      t.mesh.material.color.setHex(evKey === "lava" ? 0xb91c1c : t.baseColor);
+    }
+  });
+
+  if (shockWaveMesh) {
+    if (evKey === "shock") {
+      shockRadius = 0.5;
+      shockWaveMesh.visible = true;
+    } else {
+      shockWaveMesh.visible = false;
+    }
+  }
+
+  if (evKey === "shrink") {
+    tiles.forEach(t => {
+      if (t.isEdge && t.state === "solid") {
+        t.state = "shaking";
+        t.timer = 0.8;
+        t.mesh.material.color.setHex(0xa855f7);
+      }
+    });
+  }
+}
+
+function triggerRandomEvent() {
+  const keysList = Object.keys(EVENTS);
+  let next = keysList[Math.floor(Math.random() * keysList.length)];
+  if (next === currentEvent) next = keysList[(keysList.indexOf(next) + 1) % keysList.length];
+  applyEvent(next);
+  eventTimer = ROUND_INTERVAL;
+  sendWS({ type: "event", event: next, timer: ROUND_INTERVAL, round: roundNum });
+}
+
+function resetPlayer() {
+  player.pos.set((Math.random() - 0.5) * 8, 3, (Math.random() - 0.5) * 8);
+  player.vel.set(0, 0, 0);
+  player.alive = true;
+}
+
+function awardWinIfLastStanding(aliveCount) {
+  if (!inMatch || !player.alive || matchAwarded) return;
+  const totalParticipants = 1 + bots.length + Object.keys(remotePlayers).length;
+  if (totalParticipants > 1 && aliveCount === 1) {
+    matchAwarded = true;
+    inMatch = false;
+    syncAdminUI();
+    currentUser.points = infinitePoints ? 999999999 : (currentUser.points + 1);
+    saveAccounts();
+    refreshProfileUI();
+    if (document.exitPointerLock) document.exitPointerLock();
+    document.getElementById("hud").classList.add("hidden");
+    document.getElementById("controls-mobile").classList.add("hidden");
+    document.getElementById("admin-modal").classList.add("hidden");
+    document.getElementById("win-modal").classList.remove("hidden");
+  }
+}
+
+function eliminatePlayer() {
+  if (!player.alive) return;
+  player.alive = false;
+  inMatch = false;
+  syncAdminUI();
+  sendWS({ type: "state", id: myId, name: currentUser.username, x: player.pos.x, y: -50, z: player.pos.z, yaw: player.yaw, alive: false });
+  if (document.exitPointerLock) document.exitPointerLock();
+  document.getElementById("hud").classList.add("hidden");
+  document.getElementById("controls-mobile").classList.add("hidden");
+  document.getElementById("admin-modal").classList.add("hidden");
+  document.getElementById("gameover-modal").classList.remove("hidden");
+}
+
+document.getElementById("btn-back-lobby").onclick = () => {
+  switchModal("gameover-modal", "lobby-modal");
+};
+document.getElementById("btn-rejoin-room").onclick = () => {
+  enterWaitingRoom(roomCode);
+};
+document.getElementById("btn-win-lobby").onclick = () => {
+  switchModal("win-modal", "lobby-modal");
+};
+document.getElementById("btn-win-again").onclick = () => {
+  enterWaitingRoom(roomCode);
+};
+
+function connectWS() {
+  try {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+    ws = new WebSocket(WS_URL);
+    ws.onopen = () => {
+      sendWS({ type: "lobby_ping", id: myId, name: currentUser.username, points: infinitePoints ? 999999999 : currentUser.points, equipped: currentUser.equipped });
+    };
+    ws.onmessage = (e) => {
+      let data;
+      try { data = JSON.parse(e.data); } catch { return; }
+      if (!data || data.game !== "arena4s_v6" || data.room !== roomCode || data.id === myId) return;
+
+      if (data.type === "lobby_ping" || data.type === "state") {
+        roomMembers[data.id] = { id: data.id, name: data.name || "لاعب", lastSeen: Date.now() };
+        if (data.name) {
+          onlineLeaderboardEntries[data.id] = { name: data.name, points: Number(data.points || 0) };
+        }
+        if (!inMatch) renderWaitingList();
+      }
+
+      if (data.type === "leave_room") {
+        delete roomMembers[data.id];
+        if (remotePlayers[data.id] && scene) {
+          scene.remove(remotePlayers[data.id].mesh);
+          delete remotePlayers[data.id];
+        }
+        if (!inMatch) renderWaitingList();
+      }
+
+      if (data.type === "start_match") {
+        startActualMatch();
+      }
+
+      if (data.type === "state" && scene) {
+        if (!remotePlayers[data.id]) {
+          const sk = SHOP_CATALOG.skins.find(s => s.id === (data.equipped && data.equipped.skins));
+          const mesh = createHumanMesh(sk ? sk.color : 0x38bdf8, data.equippedMulti || data.equipped || {});
+          scene.add(mesh);
+          remotePlayers[data.id] = { mesh, lastSeen: Date.now(), alive: data.alive !== false };
+        }
+        const rp = remotePlayers[data.id];
+        rp.lastSeen = Date.now();
+        rp.alive = data.alive !== false;
+        rp.mesh.visible = rp.alive;
+        rp.mesh.position.set(data.x, data.y - 1.6, data.z);
+        rp.mesh.rotation.y = data.yaw;
+      }
+
+      if (data.type === "event") {
+        applyEvent(data.event);
+        eventTimer = data.timer || ROUND_INTERVAL;
+      }
+
+      if (data.type === "admin_action") {
+        if (data.action === "drop_tiles") dropRandomTiles(15);
+        if (data.action === "slow_others" && !player.immune) {
+          player.slowDebuff = 4.0;
+          showToast("⚠️ الأدمن بطّأ حركة الجميع!");
+        }
+        if (data.action === "launch_all" && !player.immune) {
+          player.vel.y = 22;
+          showToast("🚀 الأدمن قذف الجميع للأعلى!");
+        }
+        if (data.action === "restart") {
+          startActualMatch();
+          showToast("🔁 الأدمن أعاد الجولة!");
+        }
+      }
+    };
+  } catch (err) {}
+}
+
+function sendWS(payload) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ ...payload, game: "arena4s_v6", room: roomCode }));
+  }
+}
+
+function dropRandomTiles(count) {
+  const solids = tiles.filter(t => t.state === "solid");
+  for (let i = 0; i < count && solids.length > 0; i++) {
+    const idx = Math.floor(Math.random() * solids.length);
+    const t = solids.splice(idx, 1)[0];
+    t.state = "shaking";
+    t.timer = 0.85;
+    t.mesh.material.color.setHex(0xef4444);
+  }
+}
+
+function adminForceEvent(ev) {
+  applyEvent(ev);
+  eventTimer = ROUND_INTERVAL;
+  sendWS({ type: "event", event: ev, timer: ROUND_INTERVAL });
+  showToast("تم تفعيل المود للجميع!");
+}
+function adminDropTiles() {
+  dropRandomTiles(15);
+  sendWS({ type: "admin_action", action: "drop_tiles" });
+  showToast("تم إسقاط 15 بلاطة!");
+}
+function adminSlowOthers() {
+  sendWS({ type: "admin_action", action: "slow_others" });
+  showToast("تم تبطيء الخصوم!");
+}
+function adminLaunchAll() {
+  sendWS({ type: "admin_action", action: "launch_all" });
+  showToast("تم قذف الجميع للأعلى!");
+}
+function adminKickBots() {
+  bots.forEach(b => scene.remove(b.mesh));
+  bots = [];
+  showToast("تمت إزالة البوتات");
+}
+function adminAddBot() {
+  spawnBots(1);
+  showToast("تمت إضافة بوت");
+}
+function adminRestartRound() {
+  startActualMatch();
+  sendWS({ type: "admin_action", action: "restart" });
+  showToast("تمت إعادة الجولة");
+}
+function toggleGodMode() {
+  player.godMode = !player.godMode;
+  document.getElementById("btn-god").textContent = "🛡️ منع السقوط: " + (player.godMode ? "مفعل" : "إيقاف");
+}
+function toggleFlyMode() {
+  player.flyMode = !player.flyMode;
+  document.getElementById("btn-fly").textContent = "🪽 الطيران: " + (player.flyMode ? "مفعل" : "إيقاف");
+}
+function toggleSuperStats() {
+  player.superStats = !player.superStats;
+  document.getElementById("btn-super").textContent = "⚡ سرعة خارقة: " + (player.superStats ? "مفعل" : "إيقاف");
+}
+function toggleImmunity() {
+  player.immune = !player.immune;
+  document.getElementById("btn-immune").textContent = "👑 حصانة من المودات: " + (player.immune ? "مفعل" : "إيقاف");
+  if (player.immune && scene && scene.fog) scene.fog.density = 0.02;
+}
+
+function setupControls() {
+  window.addEventListener("keydown", e => {
+    keys[e.code] = true;
+    if (e.code === "Space") doJump();
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") doDash();
+  });
+  window.addEventListener("keyup", e => keys[e.code] = false);
+
+  renderer.domElement.addEventListener("click", () => {
+    if (inMatch && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
+  });
+  window.addEventListener("mousemove", e => {
+    if (inMatch && document.pointerLockElement === renderer.domElement) {
+      player.yaw -= e.movementX * 0.0024;
+      player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - e.movementY * 0.0024));
+    }
+  });
+
+  const joyZone = document.getElementById("joy-zone");
+  const joyStick = document.getElementById("joy-stick");
+  joyZone.addEventListener("touchmove", e => {
+    e.preventDefault();
+    const touch = e.targetTouches[0];
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const maxR = 45;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    joyStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joyVec.x = dx / maxR;
+    joyVec.y = dy / maxR;
+  }, { passive: false });
+
+  joyZone.addEventListener("touchend", () => {
+    joyStick.style.transform = "translate(-50%, -50%)";
+    joyVec.x = 0; joyVec.y = 0;
+  });
+
+  renderer.domElement.addEventListener("touchstart", e => {
+    for (const t of e.changedTouches) {
+      if (lookTouchId === null && t.clientX > window.innerWidth * 0.35) {
+        lookTouchId = t.identifier;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+      }
+    }
+  }, { passive: true });
+
+  renderer.domElement.addEventListener("touchmove", e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastTouchX;
+        const dy = t.clientY - lastTouchY;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+        player.yaw -= dx * 0.0055;
+        player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - dy * 0.0055));
+      }
+    }
+  }, { passive: true });
+
+  renderer.domElement.addEventListener("touchend", e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  });
+
+  document.getElementById("btn-jump").addEventListener("touchstart", e => { e.preventDefault(); doJump(); });
+  document.getElementById("btn-dash").addEventListener("touchstart", e => { e.preventDefault(); doDash(); });
+}
+
+function doJump() {
+  if (!inMatch) return;
+  if (player.flyMode) { player.vel.y = 8; return; }
+  if (player.onGround) {
+    let jumpPow = 8.6;
+    if (currentEvent === "moon") jumpPow = 13.5;
+    if (currentEvent === "superjump") jumpPow = 17.5;
+    if (player.superStats) jumpPow *= 1.4;
+    player.vel.y = jumpPow;
+    player.onGround = false;
+  }
+}
+
+function doDash() {
+  if (!inMatch || player.dashCd > 0) return;
+  player.dashCd = 2.2;
+  const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  player.vel.addScaledVector(forward, 18);
+}
+
+let lastTime = performance.now(), netSyncTimer = 0, lobbyPingTimer = 0;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  // نبض الانتظار في الغرفة
+  if (!inMatch && currentUser) {
+    lobbyPingTimer += dt;
+    if (lobbyPingTimer >= 1.5) {
+      lobbyPingTimer = 0;
+      sendWS({ type: "lobby_ping", id: myId, name: currentUser.username, points: infinitePoints ? 999999999 : currentUser.points, equipped: currentUser.equipped });
+      renderWaitingList();
+    }
+  }
+
+  if (inMatch) {
+    eventTimer -= dt;
+    if (eventTimer <= 0) {
+      if (isHost) triggerRandomEvent();
+      else eventTimer = ROUND_INTERVAL;
+    }
+    document.getElementById("timer-box").textContent = Math.max(0, eventTimer).toFixed(1);
+
+    for (const t of tiles) {
+      if (t.state === "shaking") {
+        t.timer -= dt;
+        t.mesh.position.y = (Math.random() - 0.5) * 0.14;
+        if (t.timer <= 0) t.state = "fallen";
+      } else if (t.state === "fallen") {
+        t.mesh.position.y -= 15 * dt;
+      }
+    }
+
+    if (currentEvent === "meteor") {
+      meteorTimer -= dt;
+      if (meteorTimer <= 0) {
+        meteorTimer = 0.55;
+        dropRandomTiles(2);
+      }
+    }
+
+    if (currentEvent === "shock" && shockWaveMesh.visible) {
+      shockRadius += 8.0 * dt;
+      if (shockRadius > 16) shockRadius = 0.5;
+      shockWaveMesh.scale.set(shockRadius, shockRadius, 1);
+      const distFromCenter = Math.hypot(player.pos.x, player.pos.z);
+      if (Math.abs(distFromCenter - shockRadius) < 0.9 && player.pos.y < 2.5 && !player.godMode && !player.immune) {
+        const push = new THREE.Vector3(player.pos.x, 0, player.pos.z);
+        if (push.lengthSq() < 0.001) push.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+        push.normalize();
+        player.vel.x = push.x * 36;
+        player.vel.z = push.z * 36;
+        player.vel.y = 11.5;
+      }
+    }
+
+    if (player.alive) {
+      if (player.dashCd > 0) player.dashCd -= dt;
+      if (player.slowDebuff > 0) player.slowDebuff -= dt;
+
+      let moveF = 0, moveR = 0;
+      if (keys["KeyW"] || keys["ArrowUp"]) moveF += 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) moveF -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) moveR += 1;
+      if (keys["KeyA"] || keys["ArrowLeft"]) moveR -= 1;
+      if (Math.abs(joyVec.y) > 0.05) moveF -= joyVec.y;
+      if (Math.abs(joyVec.x) > 0.05) moveR += joyVec.x;
+
+      if (currentEvent === "reverse" && !player.immune) {
+        moveF = -moveF;
+        moveR = -moveR;
+      }
+
+      let speed = currentEvent === "speed" ? 13.5 : 7.6;
+      if (player.superStats) speed *= 1.65;
+      if (player.slowDebuff > 0 && !player.immune) speed *= 0.35;
+
+      const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const wishDir = new THREE.Vector3()
+        .addScaledVector(forward, moveF)
+        .addScaledVector(right, moveR);
+      if (wishDir.lengthSq() > 1) wishDir.normalize();
+
+      const friction = (currentEvent === "ice" && !player.immune) ? 1.6 : 10.0;
+      player.vel.x += (wishDir.x * speed - player.vel.x) * Math.min(1, friction * dt);
+      player.vel.z += (wishDir.z * speed - player.vel.z) * Math.min(1, friction * dt);
+
+      if (player.flyMode) {
+        player.vel.y *= 0.9;
+        if (keys["ShiftLeft"]) player.vel.y = -7;
+      } else {
+        const grav = currentEvent === "moon" ? 11 : 24;
+        player.vel.y -= grav * dt;
+      }
+
+      player.pos.addScaledVector(player.vel, dt);
+
+      player.onGround = false;
+      if (player.pos.y <= 1.85 && player.pos.y >= 1.2 && player.vel.y <= 0) {
+        for (const t of tiles) {
+          if (t.state !== "fallen" &&
+              Math.abs(player.pos.x - t.x) <= t.half &&
+              Math.abs(player.pos.z - t.z) <= t.half) {
+            player.pos.y = 1.85;
+            player.vel.y = 0;
+            player.onGround = true;
+
+            if (currentEvent === "fragile" && t.state === "solid" && !player.immune) {
+              t.state = "shaking";
+              t.timer = 0.8;
+              t.mesh.material.color.setHex(0xf97316);
+            }
+            if (currentEvent === "lava" && !player.immune && !player.godMode) {
+              player.vel.y = 11;
+              showToast("🔥 الأرض حمم! لا توقف عليها!");
+            }
+            break;
+          }
+        }
+      }
+
+      if (player.pos.y < -8) {
+        if (player.godMode) {
+          player.pos.set(0, 5, 0);
+          player.vel.set(0, 0, 0);
+          showToast("🛡️ منع السقوط أنقذك!");
+        } else {
+          eliminatePlayer();
+        }
+      }
+
+      let danceBobY = 0, danceRollZ = 0, danceYawBoost = 0;
+      if (danceTimeRemaining > 0 && activeDanceId) {
+        danceTimeRemaining -= dt;
+        dancePhase += dt * (activeDanceId === "dn_spin_hype" ? 12 : 7);
+        if (activeDanceId === "dn_free_wave") {
+          danceBobY = Math.abs(Math.sin(dancePhase)) * 0.22;
+          danceRollZ = Math.sin(dancePhase) * 0.08;
+        } else if (activeDanceId === "dn_spin_hype") {
+          danceYawBoost = dancePhase * 0.45;
+          danceBobY = Math.abs(Math.sin(dancePhase * 0.5)) * 0.35;
+        } else if (activeDanceId === "dn_break_groove") {
+          danceRollZ = Math.cos(dancePhase) * 0.14;
+          danceBobY = Math.abs(Math.cos(dancePhase)) * 0.18;
+        } else if (activeDanceId === "dn_victory_flex") {
+          danceBobY = Math.abs(Math.sin(dancePhase * 0.75)) * 0.4;
+          danceRollZ = Math.sin(dancePhase * 0.5) * 0.06;
+        }
+        if (danceTimeRemaining <= 0) {
+          activeDanceId = null;
+          renderDanceQuickBar();
+        }
+      }
+      camera.position.set(player.pos.x, player.pos.y + danceBobY, player.pos.z);
+      camera.rotation.y = player.yaw + danceYawBoost;
+      camera.rotation.x = player.pitch;
+      camera.rotation.z = danceRollZ;
+      const bob = Math.hypot(player.vel.x, player.vel.z) * 0.004 * Math.sin(now * 0.012);
+      player.hands[0].position.y = -0.28 + bob;
+      player.hands[1].position.y = -0.28 - bob;
+    }
+
+    for (const b of bots) {
+      if (b.mesh) animateCharacterSparkles(b.mesh, now * 0.001);
+      if (!b.alive) continue;
+      if (b.vy === undefined) b.vy = 0;
+      if (b.jumpCd === undefined) b.jumpCd = 0.6;
+      if (b.fallingOut === undefined) b.fallingOut = false;
+      b.jumpCd -= dt;
+
+      // فحص هل البوت مدعوم ببلاطة سليمة حالياً
+      let currentTile = null;
+      for (const t of tiles) {
+        if (t.state !== "fallen" &&
+            Math.abs(b.mesh.position.x - t.x) <= t.half &&
+            Math.abs(b.mesh.position.z - t.z) <= t.half) {
+          currentTile = t;
+          break;
+        }
+      }
+
+      // إذا طاح البوت تحت مستوى البلاطة أو ما فيه بلاطة تحته، يُعتبر ساقطاً نهائياً ويقع للأسفل بدون أي لف أو قفز أو طيران
+      if (!currentTile && b.mesh.position.y <= 0.22) {
+        b.fallingOut = true;
+      }
+
+      if (b.fallingOut) {
+        b.vy -= 28 * dt;
+        b.mesh.position.y += b.vy * dt;
+        // يقع باستقامة للأسفل أثناء السقوط بدون تحرك أفقي طائر
+        b.mesh.rotation.x = Math.min(0.65, b.mesh.rotation.x + 1.8 * dt);
+        if (b.mesh.position.y < -8) {
+          b.alive = false;
+          b.mesh.visible = false;
+        }
+        continue;
+      }
+
+      b.changeTimer -= dt;
+      if (b.changeTimer <= 0 || Math.hypot(b.mesh.position.x, b.mesh.position.z) > 9.0) {
+        b.dirAngle = Math.atan2(-b.mesh.position.x, -b.mesh.position.z) + (Math.random() - 0.5) * 1.5;
+        b.changeTimer = 0.9 + Math.random() * 1.6;
+      }
+
+      const bSpeed = currentEvent === "speed" ? 7.2 : 4.3;
+      const nextX = b.mesh.position.x + Math.sin(b.dirAngle) * bSpeed * dt;
+      const nextZ = b.mesh.position.z + Math.cos(b.dirAngle) * bSpeed * dt;
+
+      let nextTile = null;
+      for (const t of tiles) {
+        if (t.state !== "fallen" &&
+            Math.abs(nextX - t.x) <= t.half &&
+            Math.abs(nextZ - t.z) <= t.half) {
+          nextTile = t;
+          break;
+        }
+      }
+
+      if (!nextTile && b.mesh.position.y >= 0.15) {
+        if (b.jumpCd <= 0 && b.mesh.position.y <= 0.45) {
+          b.vy = currentEvent === "moon" ? 11.5 : 8.2;
+          b.jumpCd = 1.0;
+          b.mesh.position.x = nextX;
+          b.mesh.position.z = nextZ;
+        } else {
+          b.dirAngle = Math.atan2(-b.mesh.position.x, -b.mesh.position.z) + (Math.random() > 0.5 ? 1.2 : -1.2);
+        }
+      } else {
+        b.mesh.position.x = nextX;
+        b.mesh.position.z = nextZ;
+      }
+
+      b.mesh.rotation.y = b.dirAngle;
+
+      const grav = currentEvent === "moon" ? 11 : 24;
+      b.vy -= grav * dt;
+      b.mesh.position.y += b.vy * dt;
+
+      let onTopOfTile = null;
+      for (const t of tiles) {
+        if (t.state !== "fallen" &&
+            Math.abs(b.mesh.position.x - t.x) <= t.half &&
+            Math.abs(b.mesh.position.z - t.z) <= t.half) {
+          onTopOfTile = t;
+          break;
+        }
+      }
+
+      if (onTopOfTile && b.mesh.position.y <= 0.25 && b.mesh.position.y >= -0.25 && b.vy <= 0) {
+        b.mesh.position.y = 0.25;
+        b.vy = 0;
+        if (currentEvent === "fragile" && onTopOfTile.state === "solid") {
+          onTopOfTile.state = "shaking";
+          onTopOfTile.timer = 0.8;
+          onTopOfTile.mesh.material.color.setHex(0xf97316);
+        }
+        if (currentEvent === "lava") {
+          b.vy = 9.5;
+        }
+      } else if (!onTopOfTile && b.mesh.position.y < 0.22) {
+        b.fallingOut = true;
+      }
+
+      if (b.mesh.position.y < -8) {
+        b.alive = false;
+        b.mesh.visible = false;
+      }
+    }
+
+    let aliveCount = (player.alive ? 1 : 0) + bots.filter(b => b.alive).length;
+    for (const id in remotePlayers) {
+      if (remotePlayers[id] && remotePlayers[id].mesh) animateCharacterSparkles(remotePlayers[id].mesh, now * 0.001);
+      if (Date.now() - remotePlayers[id].lastSeen > 6000) {
+        scene.remove(remotePlayers[id].mesh);
+        delete remotePlayers[id];
+      } else if (remotePlayers[id].alive) {
+        aliveCount++;
+      }
+    }
+    const pcEl = document.getElementById("player-count");
+    if (pcEl) pcEl.textContent = aliveCount;
+
+    awardWinIfLastStanding(aliveCount);
+
+    netSyncTimer += dt;
+    if (netSyncTimer >= 0.08 && currentUser) {
+      netSyncTimer = 0;
+      sendWS({
+        type: "state",
+        id: myId,
+        name: currentUser.username,
+        equipped: currentUser.equipped,
+        equippedMulti: getEquippedMulti(),
+        x: +player.pos.x.toFixed(2),
+        y: +player.pos.y.toFixed(2),
+        z: +player.pos.z.toFixed(2),
+        yaw: +player.yaw.toFixed(2),
+        alive: player.alive
+      });
+    }
+
+    renderer.render(scene, camera);
+  }
+}
+
+document.getElementById("admin-trigger").onclick = () => {
+  if (!isAdmin && (!currentUser || currentUser.username.trim() !== "ماجد")) {
+    showToast("❌ فعّل صلاحيات الأدمن أولاً");
+    return;
+  }
+  isAdmin = true;
+  if (document.exitPointerLock) document.exitPointerLock();
+  document.getElementById("admin-modal").classList.remove("hidden");
+};
+document.getElementById("btn-admin-close").onclick = () => {
+  document.getElementById("admin-modal").classList.add("hidden");
+};
+
+window.addEventListener("resize", () => {
+  if (!camera || !renderer) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
